@@ -1,0 +1,253 @@
+from collections.abc import Callable
+from uuid import uuid4
+
+from .config import NegotiationConfig
+from .gatekeeper import GatekeeperClient
+from .remote_llm import RemoteLLMClient
+from .schemas import (
+    AliasMap,
+    ExecutionPayload,
+    GatekeeperContext,
+    LLMInfoRequest,
+    LLMRespondResult,
+    RedactedRequest,
+)
+
+
+SYSTEM_PROMPT_TEMPLATE = """\
+You are a helpful assistant operating in a privacy-preserving system. The user's \
+request contains ALIASES that replace private information. You will NEVER see the \
+real values -- but that's fine, because your output will be post-processed: every \
+alias in your response and code will be substituted with the real value before \
+the user sees or runs it.
+
+Aliases present: {alias_names}
+
+Rules:
+- Treat aliases as opaque variables. Write code and responses using them directly.
+- Your code WILL be executed with real values substituted in. So `name_1[0]` will \
+work correctly at runtime -- you do NOT need to know the actual name.
+- NEVER ask for the real/actual values behind aliases. You don't need them.
+- If you need a PROPERTY of an alias (e.g. "is name_1 a city or a person?"), you \
+may ask -- a privacy gatekeeper will decide whether to answer, provide a more \
+descriptive alias, or refuse.
+- Only use ask_for_info for genuinely missing information not covered by any alias \
+(e.g. a departure city when only the destination is given), or for properties of \
+aliases you need to reason about. Never ask for raw values.
+- When ready, use respond.
+
+{system_instructions}"""
+
+
+def _build_system_prompt(request: RedactedRequest) -> str:
+    return SYSTEM_PROMPT_TEMPLATE.format(
+        alias_names=", ".join(request.alias_names),
+        system_instructions=request.system_instructions,
+    )
+
+
+def _next_alias_index(alias_map: AliasMap) -> int:
+    max_n = 0
+    for alias in alias_map.alias_to_value:
+        parts = alias.rsplit("_", 1)
+        if len(parts) == 2 and parts[1].isdigit():
+            max_n = max(max_n, int(parts[1]))
+    return max_n + 1
+
+
+def _generate_alias(alias_map: AliasMap) -> str:
+    n = _next_alias_index(alias_map)
+    alias = f"info_{n}"
+    while alias in alias_map.alias_to_value:
+        n += 1
+        alias = f"info_{n}"
+    return alias
+
+
+def _summarize_messages(messages: list[dict]) -> str:
+    parts = []
+    for msg in messages:
+        role = msg["role"]
+        if isinstance(msg["content"], str):
+            parts.append(f"{role}: {msg['content'][:200]}")
+        elif isinstance(msg["content"], list):
+            for block in msg["content"]:
+                if not isinstance(block, dict):
+                    continue
+                btype = block.get("type")
+                if btype == "text":
+                    parts.append(f"{role}: {block['text'][:200]}")
+                elif btype == "tool_use":
+                    parts.append(
+                        f"{role}: [tool_use:{block['name']}] {str(block['input'])[:200]}"
+                    )
+                elif btype == "tool_result":
+                    parts.append(
+                        f"{role}: [tool_result] {block.get('content', '')[:200]}"
+                    )
+    return "\n".join(parts[-6:])  # last few exchanges
+
+
+def _log(verbose: bool, msg: str) -> None:
+    if verbose:
+        print(msg)
+
+
+def run_negotiation(
+    redacted_request: RedactedRequest,
+    alias_map: AliasMap,
+    original_request: str,
+    *,
+    config: NegotiationConfig | None = None,
+    user_input_fn: Callable[[str, AliasMap], str | None] | None = None,
+    max_rounds: int | None = None,
+    verbose: bool = False,
+) -> ExecutionPayload:
+    if config is None:
+        config = NegotiationConfig()
+
+    if max_rounds is None:
+        max_rounds = config.max_rounds
+
+    remote = RemoteLLMClient(
+        api_key=config.anthropic_api_key, model=config.remote_model
+    )
+    gatekeeper = GatekeeperClient(
+        api_key=config.huggingface_api_key,
+        base_url=config.huggingface_base_url,
+        model=config.gatekeeper_model,
+    )
+
+    system_prompt = _build_system_prompt(redacted_request)
+    messages: list[dict] = [{"role": "user", "content": redacted_request.redacted_text}]
+    request_id = str(uuid4())
+
+    for round_num in range(max_rounds):
+        _log(verbose, f"\n  [Round {round_num + 1}/{max_rounds}] Sending to remote LLM...")
+        result, raw_response = remote.send(system_prompt, messages)
+
+        # Append the assistant response to message history (serialize to dicts)
+        messages.append(
+            {
+                "role": "assistant",
+                "content": [block.model_dump() for block in raw_response.content],
+            }
+        )
+
+        if isinstance(result, LLMRespondResult):
+            _log(verbose, f"  [Round {round_num + 1}] LLM called respond.")
+            _log(verbose, f"    response_text: {result.response_text[:120]}...")
+            if result.action_script:
+                _log(verbose, f"    action_script: ({len(result.action_script)} chars)")
+            return ExecutionPayload(
+                response_text=result.response_text,
+                action_script=result.action_script,
+                alias_map=alias_map,
+                request_id=request_id,
+                negotiation_log=list(messages),
+            )
+
+        assert isinstance(result, LLMInfoRequest)
+        _log(verbose, f"  [Round {round_num + 1}] LLM called ask_for_info:")
+        _log(verbose, f"    question: {result.question}")
+        _log(verbose, f"    reasoning: {result.reasoning}")
+
+        # Find the tool_use_id from the raw response
+        tool_use_id = None
+        for block in raw_response.content:
+            if block.type == "tool_use":
+                tool_use_id = block.id
+                break
+
+        # Ask the gatekeeper
+        _log(verbose, "  [Gatekeeper] Evaluating info request...")
+        context = GatekeeperContext(
+            alias_map=alias_map,
+            original_request=original_request,
+            llm_question=result.question,
+            conversation_summary=_summarize_messages(messages),
+        )
+        decision = gatekeeper.evaluate(context, request_id)
+        _log(verbose, f"  [Gatekeeper] Decision: {decision.decision}")
+
+        if decision.decision == "accept":
+            # Update alias map with new aliases, but only send alias names to LLM
+            for alias, real_value in decision.new_aliases.items():
+                alias_map.add_mapping(alias, real_value)
+                _log(verbose, f"    New alias: {alias} -> (real value stored locally)")
+            alias_names = ", ".join(decision.new_aliases.keys())
+            tool_result_text = (
+                f"The information you requested is available as: {alias_names}"
+            )
+
+        elif decision.decision == "refuse":
+            _log(verbose, "    Info request refused.")
+            tool_result_text = (
+                "This information cannot be provided. Proceed with what you have."
+            )
+
+        else:  # defer_to_user
+            _log(verbose, "    Deferring to user...")
+            if user_input_fn is None:
+                _log(verbose, "    No user_input_fn — treating as refuse.")
+                tool_result_text = (
+                    "This information cannot be provided. Proceed with what you have."
+                )
+            else:
+                user_response = user_input_fn(result.question, alias_map)
+                if user_response is None:
+                    _log(verbose, "    User refused.")
+                    tool_result_text = "This information cannot be provided. Proceed with what you have."
+                else:
+                    _log(verbose, "    User provided info (passing through directly).")
+                    tool_result_text = user_response
+
+        _log(verbose, f"  [Tool result] {tool_result_text}")
+
+        # Append tool_result to messages
+        messages.append(
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": tool_use_id,
+                        "content": tool_result_text,
+                    }
+                ],
+            }
+        )
+
+    _log(verbose, f"\n  [Nudge] Max rounds ({max_rounds}) exhausted. Forcing final response...")
+    # Past max rounds: add nudge as a text block alongside the last tool_result
+    # (can't add a separate user message — would create consecutive user messages)
+    nudge_text = "You must provide a final response now using the respond tool. Do not ask for more information."
+    nudge_messages = list(messages)
+    last = nudge_messages[-1]
+    if isinstance(last.get("content"), list):
+        nudge_messages[-1] = {
+            "role": "user",
+            "content": [*last["content"], {"type": "text", "text": nudge_text}],
+        }
+    else:
+        nudge_messages.append({"role": "user", "content": nudge_text})
+
+    result, raw_response = remote.send(system_prompt, nudge_messages)
+
+    if isinstance(result, LLMRespondResult):
+        return ExecutionPayload(
+            response_text=result.response_text,
+            action_script=result.action_script,
+            alias_map=alias_map,
+            request_id=request_id,
+            negotiation_log=list(nudge_messages),
+        )
+
+    # LLM still refused to respond — return failure
+    return ExecutionPayload(
+        response_text="[CLOAK] Negotiation failed: LLM did not produce a final response.",
+        action_script=None,
+        alias_map=alias_map,
+        request_id=request_id,
+        negotiation_log=list(nudge_messages),
+    )

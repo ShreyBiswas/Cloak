@@ -1,0 +1,76 @@
+=== Cloak Negotiation Output: lawyer_meeting ===
+Request ID: 7e3f7f58-295d-49af-b159-0a5dd3672b21
+
+--- Response Text ---
+I'll help you schedule a meeting with person_lawyer_1 at time_meeting_1. Here are several options for scheduling this meeting:
+
+**Option 1: Email Draft**
+Subject: Meeting Request - [Your Name]
+
+Dear person_lawyer_1,
+
+I hope this email finds you well. I would like to schedule a meeting with you at time_meeting_1.
+
+Please let me know if this time works for your schedule, or if you would prefer an alternative time.
+
+Thank you for your time and I look forward to hearing from you.
+
+Best regards,
+[Your Name]
+
+**Option 2: Calendar Invitation Steps**
+1. Open your calendar application
+2. Create a new meeting/appointment
+3. Add person_lawyer_1 as an attendee
+4. Set the date and time to time_meeting_1
+5. Add a meeting title (e.g., "Meeting with person_lawyer_1")
+6. Include any relevant agenda or meeting details
+7. Send the invitation
+
+**Option 3: Phone Call**
+Call person_lawyer_1 directly to discuss availability and confirm the meeting time of time_meeting_1.
+
+Choose the method that works best for your situation and relationship with person_lawyer_1.
+
+--- Action Script ---
+None
+
+--- Unredacted Response ---
+I'll help you schedule a meeting with John Doe at 3pm tomorrow. Here are several options for scheduling this meeting:
+
+**Option 1: Email Draft**
+Subject: Meeting Request - [Your Name]
+
+Dear John Doe,
+
+I hope this email finds you well. I would like to schedule a meeting with you at 3pm tomorrow.
+
+Please let me know if this time works for your schedule, or if you would prefer an alternative time.
+
+Thank you for your time and I look forward to hearing from you.
+
+Best regards,
+[Your Name]
+
+**Option 2: Calendar Invitation Steps**
+1. Open your calendar application
+2. Create a new meeting/appointment
+3. Add John Doe as an attendee
+4. Set the date and time to 3pm tomorrow
+5. Add a meeting title (e.g., "Meeting with John Doe")
+6. Include any relevant agenda or meeting details
+7. Send the invitation
+
+**Option 3: Phone Call**
+Call John Doe directly to discuss availability and confirm the meeting time of 3pm tomorrow.
+
+Choose the method that works best for your situation and relationship with John Doe.
+
+--- Unredacted Action Script ---
+None
+
+--- Alias Map ---
+{
+  "person_lawyer_1": "John Doe",
+  "time_meeting_1": "3pm tomorrow"
+}

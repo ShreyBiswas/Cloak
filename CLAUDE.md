@@ -15,12 +15,11 @@ Components communicate via files. Schemas in README.md.
 
 ## Tech Stack
 
-Python (`src/`), TypeScript (`demo/`), Claude Code SDK (remote LLM), Fireworks (local SLM), Pydantic for all schemas.
+Python (`src/`), TypeScript (`demo/`), Claude Code SDK (remote LLM), HuggingFace Inference API (local SLM), Pydantic for all schemas.
 
 ## Tooling
 
 - `uv` for packages (never pip directly), `ruff` for lint/format, `ty` for type checking
-- Always `export PATH="$HOME/.local/bin:$PATH"` before using `uv`
 
 ## Key Rules
 
@@ -29,8 +28,12 @@ Python (`src/`), TypeScript (`demo/`), Claude Code SDK (remote LLM), Fireworks (
 - Type hints on all signatures, Pydantic models for all schemas
 - Aliases must be safe against naive string replacement (use prefixed aliases like `person_lawyer_1`, not common words)
 
+## Current Focus
+
+Shrey is working on **Negotiation** (`src/negotiation/`). This is the component that sends redacted prompts to the remote LLM and mediates info requests back through the local SLM gatekeeper.
+
 ## Git Workflow
 
-- Branch structure: `main` → `shrey` → `shrey/feature-name`
+- Branch structure: `main` → `parth` → `parth/feature-name`
 - Use `/new-task` and `/finish-task` skills for worktree lifecycle
-- Merge feature branches back to `shrey` autonomously; **always confirm before merging into `main`**
+- Merge feature branches back to `parth` autonomously; **always confirm before merging into `main`**

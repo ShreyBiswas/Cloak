@@ -1,0 +1,94 @@
+=== Cloak Negotiation Output: email_draft ===
+Request ID: 32c93cf7-e61c-44d5-b12e-d563a92c0364
+
+--- Response Text ---
+Here's a professional email draft requesting a raise:
+
+**Subject:** Request for Salary Review and Increase
+
+**To:** email_boss_1
+
+**Email Draft:**
+
+Dear person_boss_1,
+
+I hope this email finds you well. I am writing to request a meeting to discuss my current compensation and the possibility of a salary increase.
+
+Over the past [time period], I have consistently demonstrated my value to the team and organization through:
+
+• [Specific achievement or project you completed]
+• [Another accomplishment or responsibility you've taken on]
+• [Any additional skills you've developed or certifications earned]
+• [Quantifiable results or improvements you've contributed to]
+
+Based on my research of current market rates for similar positions in our industry, as well as my expanded responsibilities and proven track record of results, I believe a salary adjustment would be appropriate at this time.
+
+I would greatly appreciate the opportunity to discuss this with you in person. I am confident that we can find a mutually beneficial arrangement that reflects my contributions to the team's success.
+
+Please let me know when you might have time available for this conversation. I am flexible with scheduling and can work around your availability.
+
+Thank you for your time and consideration. I look forward to our discussion.
+
+Best regards,
+[Your name]
+
+---
+
+**Tips for customization:**
+- Fill in specific timeframes, achievements, and accomplishments
+- Research salary ranges for your position in your area
+- Be prepared to discuss specific examples of your contributions
+- Consider timing - avoid busy periods or right after budget cycles
+- Have supporting documentation ready (performance reviews, project results, etc.)
+
+--- Action Script ---
+None
+
+--- Unredacted Response ---
+Here's a professional email draft requesting a raise:
+
+**Subject:** Request for Salary Review and Increase
+
+**To:** sarah.chen@acmecorp.com
+
+**Email Draft:**
+
+Dear Sarah Chen,
+
+I hope this email finds you well. I am writing to request a meeting to discuss my current compensation and the possibility of a salary increase.
+
+Over the past [time period], I have consistently demonstrated my value to the team and organization through:
+
+• [Specific achievement or project you completed]
+• [Another accomplishment or responsibility you've taken on]
+• [Any additional skills you've developed or certifications earned]
+• [Quantifiable results or improvements you've contributed to]
+
+Based on my research of current market rates for similar positions in our industry, as well as my expanded responsibilities and proven track record of results, I believe a salary adjustment would be appropriate at this time.
+
+I would greatly appreciate the opportunity to discuss this with you in person. I am confident that we can find a mutually beneficial arrangement that reflects my contributions to the team's success.
+
+Please let me know when you might have time available for this conversation. I am flexible with scheduling and can work around your availability.
+
+Thank you for your time and consideration. I look forward to our discussion.
+
+Best regards,
+[Your name]
+
+---
+
+**Tips for customization:**
+- Fill in specific timeframes, achievements, and accomplishments
+- Research salary ranges for your position in your area
+- Be prepared to discuss specific examples of your contributions
+- Consider timing - avoid busy periods or right after budget cycles
+- Have supporting documentation ready (performance reviews, project results, etc.)
+
+--- Unredacted Action Script ---
+None
+
+--- Alias Map ---
+{
+  "person_boss_1": "Sarah Chen",
+  "email_boss_1": "sarah.chen@acmecorp.com"
+}

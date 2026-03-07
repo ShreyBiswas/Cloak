@@ -1,0 +1,4 @@
+with open('~/contacts.txt', 'r') as f:
+  contacts = f.readlines()
+
+print(list(filter(contacts, lambda x: "Alex" in x)))

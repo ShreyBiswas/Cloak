@@ -1,0 +1,89 @@
+=== Cloak Negotiation Output: flight_booking ===
+Request ID: dcb13bc8-0344-4860-a0c1-1d4cd23ca796
+
+--- Response Text ---
+I can help you find flights for person_traveler_1 departing on date_departure_1 to location_destination_1. However, I don't have access to real-time flight booking systems, so I'll provide you with the best approaches to search for flights:
+
+**Recommended Flight Search Methods:**
+
+1. **Online Travel Agencies:**
+   - Expedia.com
+   - Kayak.com
+   - Priceline.com
+   - Momondo.com
+   - Google Flights
+
+2. **Airline Direct Websites:**
+   - Check major airlines that serve location_destination_1
+   - Often have exclusive deals not available elsewhere
+
+3. **Flight Comparison Tips:**
+   - Compare prices across multiple platforms
+   - Check flexible date options (±3 days from date_departure_1)
+   - Consider nearby airports for both departure and location_destination_1
+   - Look for connecting flights vs. direct flights
+
+**Information Needed for Booking:**
+- Departure city/airport (I don't have this information)
+- Full name as it appears on person_traveler_1's passport/ID
+- Preferred departure time
+- Class preference (economy, business, etc.)
+- Any airline preferences or restrictions
+
+**Next Steps:**
+1. Determine the departure location for person_traveler_1
+2. Visit one of the recommended flight search websites
+3. Enter: Departure location → location_destination_1 on date_departure_1
+4. Compare options and book the preferred flight
+
+Would you like me to provide more specific guidance once you have the departure location information?
+
+--- Action Script ---
+None
+
+--- Unredacted Response ---
+I can help you find flights for Mike Johnson departing on June 15th to Tokyo. However, I don't have access to real-time flight booking systems, so I'll provide you with the best approaches to search for flights:
+
+**Recommended Flight Search Methods:**
+
+1. **Online Travel Agencies:**
+   - Expedia.com
+   - Kayak.com
+   - Priceline.com
+   - Momondo.com
+   - Google Flights
+
+2. **Airline Direct Websites:**
+   - Check major airlines that serve Tokyo
+   - Often have exclusive deals not available elsewhere
+
+3. **Flight Comparison Tips:**
+   - Compare prices across multiple platforms
+   - Check flexible date options (±3 days from June 15th)
+   - Consider nearby airports for both departure and Tokyo
+   - Look for connecting flights vs. direct flights
+
+**Information Needed for Booking:**
+- Departure city/airport (I don't have this information)
+- Full name as it appears on Mike Johnson's passport/ID
+- Preferred departure time
+- Class preference (economy, business, etc.)
+- Any airline preferences or restrictions
+
+**Next Steps:**
+1. Determine the departure location for Mike Johnson
+2. Visit one of the recommended flight search websites
+3. Enter: Departure location → Tokyo on June 15th
+4. Compare options and book the preferred flight
+
+Would you like me to provide more specific guidance once you have the departure location information?
+
+--- Unredacted Action Script ---
+None
+
+--- Alias Map ---
+{
+  "person_traveler_1": "Mike Johnson",
+  "date_departure_1": "June 15th",
+  "location_destination_1": "Tokyo"
+}
