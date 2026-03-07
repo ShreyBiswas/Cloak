@@ -56,7 +56,7 @@ function LogEntry({ log }: { log: DebugLog }) {
             <div className="flex items-center gap-1.5 px-3 py-1.5" style={{ background: 'hsl(var(--muted))', borderBottom: '1px solid hsl(var(--border))' }}>
               <span className="text-[10px] font-mono tracking-wider uppercase" style={{ color: 'hsl(var(--muted-foreground))' }}>payload</span>
             </div>
-            <div className="p-3 overflow-y-auto" style={{ background: 'hsl(var(--background))', maxHeight: '240px' }}>
+            <div className="p-3 overflow-y-auto" style={{ background: 'hsl(var(--background))', maxHeight: '45vh' }}>
               <pre className="text-[11px] leading-relaxed whitespace-pre-wrap break-all" style={{ fontFamily: "'JetBrains Mono', monospace", color: 'hsl(var(--foreground))' }}>
                 {JSON.stringify(log.payload, null, 2)}
               </pre>

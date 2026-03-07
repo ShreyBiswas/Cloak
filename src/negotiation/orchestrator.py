@@ -25,16 +25,22 @@ Aliases present: {alias_names}
 
 Rules:
 - Treat aliases as opaque variables. Write code and responses using them directly.
-- Your code WILL be executed with real values substituted in. So `name_1[0]` will \
-work correctly at runtime -- you do NOT need to know the actual name.
+- Your code WILL be executed with real values substituted as STRINGS. Every alias \
+becomes a quoted string at runtime (e.g. `milestone_fee_1` becomes `"GBP 32,000.00"`). \
+If you need to do arithmetic, parse the string first: \
+`float(milestone_fee_1.replace(",", "").split()[-1])` to extract the number.
 - NEVER ask for the real/actual values behind aliases. You don't need them.
-- If you need a PROPERTY of an alias (e.g. "is name_1 a city or a person?"), you \
-may ask -- a privacy gatekeeper will decide whether to answer, provide a more \
-descriptive alias, or refuse.
-- Only use ask_for_info for genuinely missing information not covered by any alias \
-(e.g. a departure city when only the destination is given), or for properties of \
-aliases you need to reason about. Never ask for raw values.
-- When ready, use respond.
+- **Proactively use ask_for_info** whenever your answer would be more accurate, \
+specific, or useful by knowing a PROPERTY of an alias. Examples: "What city is \
+address_1 in?", "What currency is fee_1 denominated in?", "Is person_name_1 male \
+or female (for honorifics)?", "What industry is company_name_1 in?". \
+Do NOT guess or infer properties from alias names -- always ask. \
+It is better to ask one question and give a precise answer than to guess and be wrong.
+- You may also ask about genuinely missing information not covered by any alias \
+(e.g. a departure city when only the destination is given).
+- A privacy gatekeeper will evaluate each ask_for_info request and either answer, \
+provide a more descriptive alias, or refuse. This is expected and normal.
+- When you have enough information to give a high-quality answer, use respond.
 
 {system_instructions}"""
 
@@ -93,6 +99,11 @@ def _log(verbose: bool, msg: str) -> None:
         print(msg)
 
 
+def _emit(on_event: Callable[[str, dict], None] | None, event_type: str, data: dict) -> None:
+    if on_event is not None:
+        on_event(event_type, data)
+
+
 def run_negotiation(
     redacted_request: RedactedRequest,
     alias_map: AliasMap,
@@ -100,6 +111,7 @@ def run_negotiation(
     *,
     config: NegotiationConfig | None = None,
     user_input_fn: Callable[[str, AliasMap], str | None] | None = None,
+    on_event: Callable[[str, dict], None] | None = None,
     max_rounds: int | None = None,
     verbose: bool = False,
 ) -> ExecutionPayload:
@@ -139,6 +151,11 @@ def run_negotiation(
             _log(verbose, f"    response_text: {result.response_text[:120]}...")
             if result.action_script:
                 _log(verbose, f"    action_script: ({len(result.action_script)} chars)")
+            _emit(on_event, "negotiation", {
+                "title": "LLM: Final Response",
+                "data": {"round": round_num + 1, "type": "respond",
+                         "response_text": result.response_text},
+            })
             return ExecutionPayload(
                 response_text=result.response_text,
                 action_script=result.action_script,
@@ -151,6 +168,11 @@ def run_negotiation(
         _log(verbose, f"  [Round {round_num + 1}] LLM called ask_for_info:")
         _log(verbose, f"    question: {result.question}")
         _log(verbose, f"    reasoning: {result.reasoning}")
+        _emit(on_event, "negotiation", {
+            "title": "LLM: Info Request",
+            "data": {"round": round_num + 1, "type": "ask_for_info",
+                     "question": result.question, "reasoning": result.reasoning},
+        })
 
         # Find the tool_use_id from the raw response
         tool_use_id = None
@@ -169,6 +191,12 @@ def run_negotiation(
         )
         decision = gatekeeper.evaluate(context, request_id)
         _log(verbose, f"  [Gatekeeper] Decision: {decision.decision}")
+        _emit(on_event, "decision", {
+            "title": f"Gatekeeper: {decision.decision.upper()}",
+            "data": {"round": round_num + 1, "decision": decision.decision,
+                     "llm_question": result.question,
+                     "new_aliases": list(decision.new_aliases.keys())},
+        })
 
         if decision.decision == "accept":
             # Update alias map with new aliases, but only send alias names to LLM

@@ -1,0 +1,216 @@
+"""FastAPI server wrapping the redaction + negotiation pipeline as SSE."""
+
+from __future__ import annotations
+
+import io
+import json
+import queue
+import sys
+import threading
+import traceback
+from uuid import uuid4
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+
+from src.negotiation.config import NegotiationConfig
+from src.negotiation.orchestrator import run_negotiation
+from src.negotiation.schemas import AliasMap as NegAliasMap, RedactedRequest as NegRedactedRequest
+from src.redaction import redact
+from src.sandboxing.runner import check_and_run, UnsafeCodeError
+from src.sandboxing.scanner import SafetyReport
+
+app = FastAPI()
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+# Pending user-approval events keyed by request_id.
+# Each entry: {"event": threading.Event, "result": str | None}
+_pending_decisions: dict[str, dict] = {}
+
+
+class PipelineRequest(BaseModel):
+    text: str
+
+
+class DecisionRequest(BaseModel):
+    decision: str
+
+
+def _sse(data: dict) -> str:
+    return f"data: {json.dumps(data)}\n\n"
+
+
+@app.post("/pipeline")
+async def pipeline(req: PipelineRequest):
+    request_id = str(uuid4())
+    event_queue: queue.Queue[dict | None] = queue.Queue()
+
+    def on_event(event_type: str, data: dict) -> None:
+        event_queue.put({"type": event_type, **data})
+
+    def user_input_fn(question: str, alias_map: NegAliasMap) -> str | None:
+        """Block the negotiation thread until the user accepts or refuses."""
+        event_queue.put({
+            "type": "approval_required",
+            "requestId": request_id,
+            "question": question,
+            "requestedAliases": list(alias_map.alias_to_value.keys()),
+        })
+        evt = threading.Event()
+        _pending_decisions[request_id] = {"event": evt, "result": None}
+        evt.wait(timeout=120)
+        result = _pending_decisions.pop(request_id, {}).get("result")
+        return result
+
+    def run_pipeline() -> None:
+        try:
+            # -- Step 1: Redact --
+            redaction_alias_map, redacted_req = redact(req.text)
+
+            event_queue.put({
+                "type": "redaction",
+                "title": "SLM: Redaction Map",
+                "data": {
+                    "alias_to_value": redaction_alias_map.alias_to_value,
+                    "value_to_alias": redaction_alias_map.value_to_alias,
+                },
+            })
+            event_queue.put({
+                "type": "redaction",
+                "title": "SLM: Sanitized Request",
+                "data": {
+                    "original_text": req.text,
+                    "redacted_text": redacted_req.redacted_text,
+                    "alias_names": redacted_req.alias_names,
+                },
+            })
+
+            # -- Convert to negotiation types --
+            neg_alias_map = NegAliasMap(
+                alias_to_value=dict(redaction_alias_map.alias_to_value),
+                value_to_alias=dict(redaction_alias_map.value_to_alias),
+            )
+            neg_request = NegRedactedRequest(
+                redacted_text=redacted_req.redacted_text,
+                system_instructions=redacted_req.system_instructions,
+                alias_names=list(redacted_req.alias_names),
+            )
+
+            # -- Step 2: Negotiate --
+            config = NegotiationConfig()
+            payload = run_negotiation(
+                redacted_request=neg_request,
+                alias_map=neg_alias_map,
+                original_request=req.text,
+                config=config,
+                user_input_fn=user_input_fn,
+                on_event=on_event,
+                verbose=True,
+            )
+
+            # -- Step 3: Sandbox & execute action_script (if any) --
+            code_output = None
+            if payload.action_script:
+                # Wrap values in quotes so aliases become valid Python string literals
+                quoted_aliases = {
+                    alias: f'"{val}"'
+                    for alias, val in neg_alias_map.alias_to_value.items()
+                }
+
+                try:
+                    # Capture stdout from exec
+                    old_stdout = sys.stdout
+                    sys.stdout = capture = io.StringIO()
+                    try:
+                        check_and_run(payload.action_script, quoted_aliases)
+                    finally:
+                        sys.stdout = old_stdout
+                    code_output = capture.getvalue()
+
+                    event_queue.put({
+                        "type": "execution",
+                        "title": "Sandbox: Code Executed",
+                        "data": {
+                            "action_script": payload.action_script,
+                            "status": "allowed",
+                            "output": code_output,
+                        },
+                    })
+                except UnsafeCodeError as e:
+                    event_queue.put({
+                        "type": "execution",
+                        "title": "Sandbox: Code BLOCKED",
+                        "data": {
+                            "action_script": payload.action_script,
+                            "status": "blocked",
+                            "risk_level": e.report.risk_level,
+                            "summary": e.report.summary,
+                            "issues": [
+                                {"severity": i.severity, "description": i.description}
+                                for i in e.report.issues
+                            ],
+                        },
+                    })
+                except Exception as e:
+                    sys.stdout = old_stdout
+                    event_queue.put({
+                        "type": "execution",
+                        "title": "Sandbox: Execution Error",
+                        "data": {
+                            "action_script": payload.action_script,
+                            "status": "error",
+                            "error": str(e),
+                        },
+                    })
+            else:
+                event_queue.put({
+                    "type": "execution",
+                    "title": "LLM: Response (no code)",
+                    "data": {
+                        "response_text": payload.response_text,
+                        "request_id": payload.request_id,
+                    },
+                })
+
+            # -- Step 4: Unredact and send final answer --
+            final_text = neg_alias_map.unredact(payload.response_text)
+            if code_output:
+                final_text += "\n\n**Code Output:**\n```\n" + code_output + "```"
+            event_queue.put({"type": "agent_message", "content": final_text})
+
+        except Exception:
+            traceback.print_exc()
+            event_queue.put({"type": "agent_message", "content": "Something went wrong. Please try again."})
+        finally:
+            event_queue.put(None)
+
+    threading.Thread(target=run_pipeline, daemon=True).start()
+
+    def event_stream():
+        while True:
+            try:
+                event = event_queue.get(timeout=180)
+            except queue.Empty:
+                break
+            if event is None:
+                break
+            yield _sse(event)
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream")
+
+
+@app.post("/decide/{request_id}")
+async def decide(request_id: str, req: DecisionRequest):
+    pending = _pending_decisions.get(request_id)
+    if not pending:
+        return {"error": "No pending request for this id"}
+
+    if req.decision == "accept":
+        pending["result"] = "The user has approved sharing this information."
+    else:
+        pending["result"] = None
+
+    pending["event"].set()
+    return {"ok": True}

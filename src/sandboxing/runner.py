@@ -43,7 +43,7 @@ def check_and_run(action_code: str, alias_to_value: dict[str, str]) -> object:
     resolved = action_code
     for alias, value in sorted(alias_to_value.items(), key=lambda kv: len(kv[0]), reverse=True):
         resolved = resolved.replace(alias, value)
-    print(resolved)
+    print(resolved, file=sys.stderr)
 
     namespace: dict[str, object] = {}
     exec(resolved, namespace)  # noqa: S102

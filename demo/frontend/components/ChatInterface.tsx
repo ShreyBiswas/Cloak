@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import ReactMarkdown from 'react-markdown';
 import { Bot, ShieldAlert, SendHorizontal, Check, X } from 'lucide-react';
 import { ChatMessage } from '../types/chat';
 
@@ -128,7 +129,9 @@ function MessageBubble({ msg, onApproval }: { msg: ChatMessage; onApproval: (id:
           style={{ background: 'hsl(var(--muted))', ringColor: 'hsl(var(--border))' }}>
           <Bot size={16} style={{ color: 'hsl(var(--muted-foreground))' }} />
         </div>
-        <p className="text-sm leading-relaxed pt-1 whitespace-pre-wrap" style={{ color: 'hsl(var(--foreground))' }}>{msg.text}</p>
+        <div className="text-sm leading-relaxed pt-1 prose prose-sm max-w-none" style={{ color: 'hsl(var(--foreground))' }}>
+          <ReactMarkdown>{msg.text}</ReactMarkdown>
+        </div>
       </motion.div>
     );
   }
