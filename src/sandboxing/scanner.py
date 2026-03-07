@@ -27,6 +27,7 @@ class CodeIssue(BaseModel):
 
 
 class SafetyReport(BaseModel):
+    language: Literal["python", "bash"]
     is_safe: bool
     risk_level: Literal["low", "medium", "high", "critical"]
     issues: list[CodeIssue]
@@ -91,6 +92,7 @@ Respond with ONLY a JSON object — no markdown fences, no prose, no extra keys 
 exactly matches this schema:
 
 {
+  "language": "python" | "bash",
   "is_safe": <bool>,
   "risk_level": "low" | "medium" | "high" | "critical",
   "issues": [
@@ -99,6 +101,9 @@ exactly matches this schema:
   "summary": "<one or two sentence plain-English summary>",
   "recommendation": "allow" | "block" | "review"
 }
+
+Detect whether the code is Python or Bash and set "language" accordingly.
+Use "python" for Python scripts; "bash" for shell scripts (sh/bash).
 
 GUIDANCE ON RECOMMENDATIONS:
 - "allow": Code uses aliases for their intended purpose with no side-effects beyond the

@@ -3,11 +3,14 @@ Tricky generalisation tests for PII detection.
 These probe edge cases where naive models fail: uncommon names, implicit PII,
 names that double as common words, possessives, handles, and mixed contexts.
 
-Run with: uv run pytest tests/redaction/test_detect_tricky.py -v
+Run with: uv run pytest tests/redaction/test_detect_tricky.py -v -m slow
 """
+
 import pytest
 
 from src.redaction.aliases import build_alias_map
+
+pytestmark = pytest.mark.slow
 from src.redaction.detect import detect_pii
 from src.redaction.redact import build_redacted_request
 
