@@ -2,7 +2,7 @@ from pydantic_settings import BaseSettings
 
 
 class NegotiationConfig(BaseSettings):
-    model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
+    model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore"}
 
     anthropic_api_key: str
     huggingface_api_key: str
