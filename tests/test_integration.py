@@ -397,7 +397,7 @@ class TestFullPipeline:
             request_id="test-id",
             llm_question="What is the project name?",
             decision="accept",
-            new_aliases={"project_name_1": "Phoenix"},
+            answer="The project is called Phoenix.",
         )
 
         neg_request = RedactedRequest(
@@ -412,10 +412,18 @@ class TestFullPipeline:
             original_request=prompt,
         )
 
-        assert "project_name_1" in payload.alias_map.alias_to_value
-        assert payload.alias_map.alias_to_value["project_name_1"] == "Phoenix"
+        # Gatekeeper answer is passed through as tool result text
+        tool_result_msgs = [
+            m
+            for m in payload.negotiation_log
+            if isinstance(m.get("content"), list)
+            and any(b.get("type") == "tool_result" for b in m["content"])
+        ]
+        assert len(tool_result_msgs) == 1
+        assert "Phoenix" in tool_result_msgs[0]["content"][0]["content"]
 
-        pii_values = ["sarah@example.com", "April 1st", "Phoenix"]
+        # Real PII never leaks to remote LLM
+        pii_values = ["sarah@example.com", "April 1st"]
         for call in mock_remote_cls.return_value.send.call_args_list:
             messages_str = str(call[0][1])
             for val in pii_values:

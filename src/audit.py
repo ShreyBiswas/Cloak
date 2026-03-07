@@ -6,7 +6,7 @@ for the Streamlit dashboard to read.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from pydantic import BaseModel, Field
 
@@ -29,7 +29,7 @@ class NegotiationRound(BaseModel):
     llm_question: str
     llm_reasoning: str
     gatekeeper_decision: str
-    new_aliases: list[str] = Field(default_factory=list)
+    answer: str | None = None
     tool_result_text: str
 
 
@@ -49,7 +49,7 @@ class SandboxStage(BaseModel):
 
 class AuditLog(BaseModel):
     request_id: str = ""
-    timestamp: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    timestamp: str = Field(default_factory=lambda: datetime.now(UTC).isoformat())
     original_prompt: str = ""
     redaction: RedactionStage | None = None
     negotiation: NegotiationStage | None = None

@@ -4,12 +4,12 @@ const PYTHON_API = process.env.PYTHON_API_URL ?? 'http://localhost:8000';
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { decision } = await req.json();
+  const { decision, text } = await req.json();
 
   const upstream = await fetch(`${PYTHON_API}/decide/${id}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ decision }),
+    body: JSON.stringify({ decision, text }),
   });
 
   const data = await upstream.json();

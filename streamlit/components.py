@@ -60,8 +60,8 @@ def render_negotiation_stage(negotiation: dict) -> None:
                 )
                 if r.get("gatekeeper_reasoning"):
                     st.markdown(f"**Gatekeeper Reasoning:** {r['gatekeeper_reasoning']}")
-                if r.get("new_aliases"):
-                    st.markdown(f"**New Aliases:** {', '.join(r['new_aliases'])}")
+                if r.get("answer"):
+                    st.markdown(f"**Answer:** {r['answer']}")
                 st.markdown(f"**Tool Result:** {r['tool_result_text']}")
     else:
         st.info("LLM responded directly with no info requests.")

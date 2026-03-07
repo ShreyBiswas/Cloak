@@ -62,8 +62,7 @@ class NegotiationDecision(BaseModel):
     llm_question: str
     decision: Literal["accept", "refuse", "defer_to_user"]
     reasoning: str = ""
-    new_aliases: dict[str, str] = Field(default_factory=dict)
-    direct_answer: str | None = None
+    answer: str | None = None
 
 
 class GatekeeperContext(BaseModel):

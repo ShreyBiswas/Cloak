@@ -3,18 +3,20 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
-import { Bot, ShieldAlert, SendHorizontal, Check, X } from 'lucide-react';
-import { ChatMessage } from '../types/chat';
+import { Bot, ShieldAlert, SendHorizontal, Check, X, MessageSquare } from 'lucide-react';
+import { ChatMessage, PipelineData } from '../types/chat';
+import { PipelineTrace } from './PipelineTrace';
 
 interface Props {
   messages: ChatMessage[];
   onSend: (text: string) => void;
-  onApproval: (requestId: string, decision: 'accept' | 'refuse') => void;
+  onApproval: (requestId: string, decision: 'accept' | 'refuse' | 'reply', text?: string) => void;
+  pipelineDataMap: Record<string, PipelineData>;
 }
 
 const EASE = [0.23, 1, 0.32, 1] as const;
 
-export function ChatInterface({ messages, onSend, onApproval }: Props) {
+export function ChatInterface({ messages, onSend, onApproval, pipelineDataMap }: Props) {
   const [input, setInput] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -43,7 +45,15 @@ export function ChatInterface({ messages, onSend, onApproval }: Props) {
           <EmptyChatState />
         ) : (
           <div className="max-w-2xl mx-auto py-8 px-4 flex flex-col gap-5">
-            {messages.map((msg) => <MessageBubble key={msg.id} msg={msg} onApproval={onApproval} />)}
+            {messages.map((msg, idx) => (
+              <React.Fragment key={msg.id}>
+                <MessageBubble msg={msg} onApproval={onApproval} />
+                {/* Show pipeline trace after user messages that have pipeline data */}
+                {msg.type === 'user' && msg.exchangeId && pipelineDataMap[msg.exchangeId] && (
+                  <PipelineTrace data={pipelineDataMap[msg.exchangeId]} />
+                )}
+              </React.Fragment>
+            ))}
             <div ref={bottomRef} />
           </div>
         )}
@@ -106,7 +116,9 @@ function EmptyChatState() {
   );
 }
 
-function MessageBubble({ msg, onApproval }: { msg: ChatMessage; onApproval: (id: string, d: 'accept' | 'refuse') => void }) {
+function MessageBubble({ msg, onApproval }: { msg: ChatMessage; onApproval: (id: string, d: 'accept' | 'refuse' | 'reply', text?: string) => void }) {
+  const [replyText, setReplyText] = useState('');
+
   if (msg.type === 'user') {
     return (
       <motion.div className="flex justify-end"
@@ -153,17 +165,43 @@ function MessageBubble({ msg, onApproval }: { msg: ChatMessage; onApproval: (id:
           style={{ border: '1px solid hsl(var(--border))', background: 'hsl(var(--card) / 0.6)', backdropFilter: 'blur(8px)' }}>
           <p className="text-sm mb-3" style={{ color: 'hsl(var(--foreground))' }}>{msg.approvalQuestion}</p>
           {msg.approvalStatus === 'pending' ? (
-            <div className="flex gap-2">
-              <button onClick={() => onApproval(msg.approvalRequestId!, 'accept')}
-                className="h-7 px-3 rounded-lg text-xs font-medium text-white transition-all"
-                style={{ background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)))' }}>
-                <span className="flex items-center gap-1"><Check size={11} /> Allow</span>
-              </button>
-              <button onClick={() => onApproval(msg.approvalRequestId!, 'refuse')}
-                className="h-7 px-3 rounded-lg text-xs font-medium transition-all"
-                style={{ border: '1px solid hsl(var(--border))', background: 'hsl(var(--card))', color: 'hsl(var(--foreground))' }}>
-                <span className="flex items-center gap-1"><X size={11} /> Deny</span>
-              </button>
+            <div className="flex flex-col gap-2.5">
+              {/* Reply textarea */}
+              <textarea
+                rows={2}
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                placeholder="Type a response..."
+                className="w-full bg-transparent text-sm outline-none resize-none rounded-lg px-3 py-2"
+                style={{
+                  border: '1px solid hsl(var(--input))',
+                  color: 'hsl(var(--foreground))',
+                  lineHeight: '1.5',
+                }}
+              />
+              <div className="flex gap-2">
+                <button onClick={() => { onApproval(msg.approvalRequestId!, 'reply', replyText); setReplyText(''); }}
+                  disabled={!replyText.trim()}
+                  className="h-7 px-3 rounded-lg text-xs font-medium text-white transition-all"
+                  style={replyText.trim() ? {
+                    background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)))',
+                  } : {
+                    background: 'hsl(var(--muted))',
+                    color: 'hsl(var(--muted-foreground))',
+                  }}>
+                  <span className="flex items-center gap-1"><MessageSquare size={11} /> Reply</span>
+                </button>
+                <button onClick={() => onApproval(msg.approvalRequestId!, 'accept')}
+                  className="h-7 px-3 rounded-lg text-xs font-medium text-white transition-all"
+                  style={{ background: 'hsl(var(--cloak-green))' }}>
+                  <span className="flex items-center gap-1"><Check size={11} /> Allow</span>
+                </button>
+                <button onClick={() => onApproval(msg.approvalRequestId!, 'refuse')}
+                  className="h-7 px-3 rounded-lg text-xs font-medium transition-all"
+                  style={{ border: '1px solid hsl(var(--border))', background: 'hsl(var(--card))', color: 'hsl(var(--foreground))' }}>
+                  <span className="flex items-center gap-1"><X size={11} /> Deny</span>
+                </button>
+              </div>
             </div>
           ) : (
             <motion.span initial={{ scale: 0.9 }} animate={{ scale: 1 }}
@@ -171,11 +209,16 @@ function MessageBubble({ msg, onApproval }: { msg: ChatMessage; onApproval: (id:
               style={msg.approvalStatus === 'granted' ? {
                 background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)))',
                 color: 'white',
+              } : msg.approvalStatus === 'replied' ? {
+                background: 'hsl(var(--cloak-blue) / 0.15)',
+                color: 'hsl(var(--cloak-blue))',
               } : {
                 background: 'hsl(var(--destructive))',
                 color: 'white',
               }}>
-              {msg.approvalStatus === 'granted' ? <><Check size={11} /> Access Granted</> : <><X size={11} /> Access Denied</>}
+              {msg.approvalStatus === 'granted' && <><Check size={11} /> Access Granted</>}
+              {msg.approvalStatus === 'replied' && <><MessageSquare size={11} /> Replied</>}
+              {msg.approvalStatus === 'denied' && <><X size={11} /> Access Denied</>}
             </motion.span>
           )}
         </motion.div>

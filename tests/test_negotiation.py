@@ -23,7 +23,6 @@ from src.negotiation.schemas import (
     RedactedRequest,
 )
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -64,9 +63,7 @@ def _make_respond_response(
     text: str, script: str | None = None
 ) -> tuple[LLMRespondResult, SimpleNamespace]:
     result = LLMRespondResult(response_text=text, action_script=script)
-    block = _make_tool_use_block(
-        "respond", {"response_text": text, "action_script": script}
-    )
+    block = _make_tool_use_block("respond", {"response_text": text, "action_script": script})
     raw = SimpleNamespace(content=[block])
     return result, raw
 
@@ -75,9 +72,7 @@ def _make_info_request_response(
     question: str, reasoning: str = "need it", aliases: list[str] | None = None
 ) -> tuple[LLMInfoRequest, SimpleNamespace]:
     aliases = aliases or []
-    result = LLMInfoRequest(
-        question=question, reasoning=reasoning, aliases_referenced=aliases
-    )
+    result = LLMInfoRequest(question=question, reasoning=reasoning, aliases_referenced=aliases)
     block = _make_tool_use_block(
         "ask_for_info",
         {"question": question, "reasoning": reasoning, "aliases_referenced": aliases},
@@ -283,7 +278,7 @@ class TestRunNegotiation:
             request_id="test-id",
             llm_question="What location?",
             decision="accept",
-            new_aliases={"location_office_1": "123 Main St"},
+            answer="The meeting is at an office building.",
         )
 
         payload = run_negotiation(
@@ -293,8 +288,6 @@ class TestRunNegotiation:
         )
 
         assert payload.response_text == "Meeting scheduled."
-        assert "location_office_1" in alias_map.alias_to_value
-        assert alias_map.alias_to_value["location_office_1"] == "123 Main St"
 
     @patch("src.negotiation.orchestrator.GatekeeperClient")
     @patch("src.negotiation.orchestrator.RemoteLLMClient")
@@ -650,7 +643,7 @@ class TestRunNegotiation:
             request_id="test-id",
             llm_question="Where?",
             decision="accept",
-            new_aliases={"location_1": "456 Secret Ave"},
+            answer="The meeting is at a street address.",
         )
 
         run_negotiation(

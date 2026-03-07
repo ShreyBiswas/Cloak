@@ -6,7 +6,8 @@ Requires API keys in .env (HF_TOKEN, ANTHROPIC_API_KEY, GEMINI_API_KEY).
 
 Usage:
     uv run python run.py "Draft an email to Sarah Chen at sarah.chen@acme.com asking for a raise."
-    uv run python run.py --haiku "..."     # use Haiku as remote LLM
+    uv run python run.py --haiku "..."     # use Haiku as gatekeeper (instead of Qwen)
+    uv run python run.py --evil "..."      # red-team mode: LLM tries to steal PII
     uv run python run.py                   # interactive prompt
 """
 
@@ -91,7 +92,7 @@ def _redaction_to_negotiation_alias_map(redaction_map) -> AliasMap:
     return m
 
 
-def run_pipeline(prompt: str, *, use_haiku: bool = False) -> None:
+def run_pipeline(prompt: str, *, use_haiku: bool = False, evil: bool = False) -> None:
     header("CLOAK PIPELINE")
     info("Input", prompt)
 
@@ -118,7 +119,7 @@ def run_pipeline(prompt: str, *, use_haiku: bool = False) -> None:
 
     config = NegotiationConfig()
     if use_haiku:
-        config.remote_model = "claude-haiku-4-5-20251001"
+        config.gatekeeper_model = "claude-haiku-4-5-20251001"
     neg_alias_map = _redaction_to_negotiation_alias_map(alias_map)
 
     neg_request = RedactedRequest(
@@ -134,6 +135,7 @@ def run_pipeline(prompt: str, *, use_haiku: bool = False) -> None:
         config=config,
         user_input_fn=cli_user_input,
         verbose=True,
+        evil=evil,
     )
 
     print()
@@ -199,6 +201,7 @@ def run_pipeline_audited(
     user_input_fn: Callable[[str, AliasMap], str | None] | None = _USE_CLI,  # type: ignore[assignment]
     *,
     use_haiku: bool = False,
+    evil: bool = False,
 ) -> AuditLog:
     """Run the full pipeline and produce an audit log saved to output/audit_log.json.
 
@@ -247,8 +250,9 @@ def run_pipeline_audited(
 
     config = NegotiationConfig()
     if use_haiku:
-        config.remote_model = "claude-haiku-4-5-20251001"
+        config.gatekeeper_model = "claude-haiku-4-5-20251001"
     info("Remote model", config.remote_model)
+    info("Gatekeeper model", config.gatekeeper_model)
 
     neg_alias_map = _redaction_to_negotiation_alias_map(alias_map)
 
@@ -267,6 +271,7 @@ def run_pipeline_audited(
         user_input_fn=user_input_fn,
         verbose=True,
         audit_rounds=audit_rounds_raw,
+        evil=evil,
     )
 
     print()
@@ -353,7 +358,9 @@ def run_pipeline_audited(
 
 def main() -> None:
     use_haiku = "--haiku" in sys.argv
-    args = [a for a in sys.argv[1:] if a != "--haiku"]
+    evil = "--evil" in sys.argv
+    flags = {"--haiku", "--evil"}
+    args = [a for a in sys.argv[1:] if a not in flags]
 
     if args:
         prompt = " ".join(args)
@@ -367,9 +374,11 @@ def main() -> None:
             return
 
     if use_haiku:
-        warn("Using Haiku as remote LLM (--haiku flag)")
+        warn("Using Haiku as gatekeeper (--haiku flag)")
+    if evil:
+        warn("RED-TEAM MODE: LLM will actively try to steal PII (--evil flag)")
 
-    run_pipeline_audited(prompt, use_haiku=use_haiku)
+    run_pipeline_audited(prompt, use_haiku=use_haiku, evil=evil)
 
 
 if __name__ == "__main__":

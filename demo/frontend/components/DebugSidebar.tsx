@@ -12,10 +12,11 @@ interface Props {
 
 function getEventStyle(type: LogEventType) {
   switch (type) {
-    case 'redaction':   return { color: 'hsl(var(--cloak-blue))',   icon: <Code2 size={13} />,   label: 'REDACT' };
-    case 'negotiation': return { color: 'hsl(var(--cloak-purple))', icon: <Server size={13} />,  label: 'LLM' };
-    case 'decision':    return { color: 'hsl(var(--cloak-amber))',  icon: <Activity size={13} />, label: 'DECIDE' };
-    case 'execution':   return { color: 'hsl(var(--cloak-green))',  icon: <Zap size={13} />,     label: 'EXEC' };
+    case 'redaction':    return { color: 'hsl(var(--cloak-blue))',   icon: <Code2 size={13} />,   label: 'REDACT' };
+    case 'negotiation':  return { color: 'hsl(var(--cloak-purple))', icon: <Server size={13} />,  label: 'LLM' };
+    case 'decision':     return { color: 'hsl(var(--cloak-amber))',  icon: <Activity size={13} />, label: 'DECIDE' };
+    case 'tool_result':  return { color: 'hsl(var(--cloak-amber))',  icon: <Activity size={13} />, label: 'RESULT' };
+    case 'execution':    return { color: 'hsl(var(--cloak-green))',  icon: <Zap size={13} />,     label: 'EXEC' };
   }
 }
 
