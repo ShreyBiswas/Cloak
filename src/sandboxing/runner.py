@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import re
 import subprocess
 import tempfile
@@ -39,8 +40,11 @@ def _normalize_values(alias_to_value: dict[str, str]) -> dict[str, str]:
     return raw
 
 
-def _substitute_in_strings(code: str, raw_values: dict[str, str]) -> str:
-    """Replace aliases only inside string literals (regex-based)."""
+_RESULT_VAR = "_cloak_result_"
+
+
+def _substitute_in_strings_regex(code: str, raw_values: dict[str, str]) -> str:
+    """Fallback: replace aliases inside string literals via regex."""
     sorted_aliases = sorted(raw_values.keys(), key=len, reverse=True)
 
     def _replace(match: re.Match[str]) -> str:
@@ -52,16 +56,57 @@ def _substitute_in_strings(code: str, raw_values: dict[str, str]) -> str:
     return _STRING_RE.sub(_replace, code)
 
 
-def _run_python(code: str, raw_values: dict[str, str]) -> object:
-    """Execute Python code with two-pronged alias substitution.
+def _prepare_python(code: str, raw_values: dict[str, str]) -> tuple[str, str]:
+    """Rewrite Python *code* so aliases in strings are resolved and the last
+    expression is auto-captured, returning ``(transformed_code, result_var)``.
 
-    1. Inject aliases as Python variables (handles bare identifiers & f-strings)
-    2. Replace aliases inside string literals only (handles embedded aliases)
+    Uses the ``ast`` module for precise string-literal detection (handles
+    triple-quoted strings, f-string literal segments, and nested quotes
+    correctly).  If the last statement is a bare expression, it is rewritten
+    as ``_cloak_result_ = <expr>`` so callers don't need an explicit
+    ``result`` variable.  Falls back to regex substitution on ``SyntaxError``.
     """
+    sorted_aliases = sorted(raw_values.keys(), key=len, reverse=True)
+
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return _substitute_in_strings_regex(code, raw_values), "result"
+
+    # Replace aliases inside every string constant (including f-string segments).
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            val = node.value
+            for alias in sorted_aliases:
+                val = val.replace(alias, raw_values[alias])
+            node.value = val
+
+    # Auto-capture: if the last statement is a bare expression, assign it.
+    result_var = "result"
+    if tree.body and isinstance(tree.body[-1], ast.Expr):
+        tree.body[-1] = ast.Assign(
+            targets=[ast.Name(id=_RESULT_VAR, ctx=ast.Store())],
+            value=tree.body[-1].value,
+        )
+        result_var = _RESULT_VAR
+
+    ast.fix_missing_locations(tree)
+    return ast.unparse(tree), result_var
+
+
+def _run_python(code: str, raw_values: dict[str, str]) -> object:
+    """Execute Python code with alias substitution and auto-result capture.
+
+    Aliases are injected as Python variables (handles bare identifiers &
+    f-strings).  String literals are rewritten via AST so embedded aliases
+    resolve too.  If the last statement is a bare expression its value is
+    returned automatically; otherwise falls back to the explicit ``result``
+    variable.
+    """
+    prepared, result_var = _prepare_python(code, raw_values)
     namespace: dict[str, object] = dict(raw_values)
-    resolved = _substitute_in_strings(code, raw_values)
-    exec(resolved, namespace)  # noqa: S102
-    return namespace.get("result")
+    exec(prepared, namespace)  # noqa: S102
+    return namespace.get(result_var)
 
 
 def _substitute_bash(code: str, raw_values: dict[str, str]) -> str:
@@ -100,7 +145,8 @@ def check_and_run(action_code: str, alias_to_value: dict[str, str]) -> object:
         alias_to_value: Mapping of alias → real value used for substitution.
 
     Returns:
-        - Python: the value bound to ``result`` in the executed namespace, or ``None``.
+        - Python: the value of the last expression, the ``result`` variable,
+          or ``None``.
         - Bash: a ``subprocess.CompletedProcess`` with stdout/stderr/returncode.
 
     Raises:
