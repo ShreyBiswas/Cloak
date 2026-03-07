@@ -3,12 +3,12 @@ import { NextRequest } from 'next/server';
 const PYTHON_API = process.env.PYTHON_API_URL ?? 'http://localhost:8000';
 
 export async function POST(req: NextRequest) {
-  const { text } = await req.json();
+  const { text, haiku, evil } = await req.json();
 
   const upstream = await fetch(`${PYTHON_API}/pipeline`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({ text, haiku: !!haiku, evil: !!evil }),
   });
 
   if (!upstream.body) {

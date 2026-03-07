@@ -35,6 +35,8 @@ _pending_decisions: dict[str, dict] = {}
 
 class PipelineRequest(BaseModel):
     text: str
+    haiku: bool = False
+    evil: bool = False
 
 
 class DecisionRequest(BaseModel):
@@ -116,6 +118,8 @@ async def pipeline(req: PipelineRequest):
 
             # -- Step 2: Negotiate --
             config = NegotiationConfig()
+            if req.haiku:
+                config.gatekeeper_model = "claude-haiku-4-5-20251001"
             payload = run_negotiation(
                 redacted_request=neg_request,
                 alias_map=neg_alias_map,
@@ -124,13 +128,16 @@ async def pipeline(req: PipelineRequest):
                 user_input_fn=user_input_fn,
                 on_event=on_event,
                 verbose=True,
+                evil=req.evil,
             )
 
             # -- Log pre-substitution LLM response --
             log_dir = Path("logs")
             log_dir.mkdir(exist_ok=True)
             with open(log_dir / "llm_responses.txt", "a", encoding="utf-8") as f:
-                f.write(f"--- {datetime.now():%Y-%m-%d %H:%M:%S} | request_id: {payload.request_id} ---\n")
+                f.write(
+                    f"--- {datetime.now():%Y-%m-%d %H:%M:%S} | request_id: {payload.request_id} ---\n"
+                )
                 f.write("[Response Text]\n")
                 f.write(payload.response_text + "\n\n")
                 f.write("[Action Script]\n")

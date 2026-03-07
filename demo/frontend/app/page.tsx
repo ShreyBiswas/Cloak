@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Shield, Sparkles, Terminal } from 'lucide-react';
+import { Shield, Sparkles, Terminal, Rabbit, Skull } from 'lucide-react';
 import { ChatInterface } from '../components/ChatInterface';
 import { DebugSidebar } from '../components/DebugSidebar';
 import { ChatMessage, DebugLog, LogEventType, PipelineData } from '../types/chat';
@@ -12,6 +12,8 @@ export default function Home() {
   const [logs, setLogs] = useState<DebugLog[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pipelineDataMap, setPipelineDataMap] = useState<Record<string, PipelineData>>({});
+  const [haiku, setHaiku] = useState(false);
+  const [evil, setEvil] = useState(false);
 
   const addLog = (eventType: LogEventType, title: string, payload: Record<string, unknown>) => {
     setLogs((prev) => [...prev, {
@@ -46,7 +48,7 @@ export default function Home() {
     const response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, haiku, evil }),
     });
 
     if (!response.body) return;
@@ -236,25 +238,62 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Trace toggle */}
-        <motion.div whileTap={{ scale: 0.95 }}>
+        {/* Controls */}
+        <div className="flex items-center gap-2">
+          {/* Haiku toggle */}
           <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-all"
-            style={sidebarOpen ? {
-              background: 'hsl(var(--primary))',
-              color: 'hsl(var(--primary-foreground))',
-              boxShadow: '0 4px 12px hsl(var(--primary) / 0.25)',
+            onClick={() => setHaiku(!haiku)}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all"
+            style={haiku ? {
+              background: 'hsl(var(--cloak-amber) / 0.15)',
+              color: 'hsl(var(--cloak-amber))',
+              border: '1px solid hsl(var(--cloak-amber) / 0.3)',
             } : {
               border: '1px solid hsl(var(--border))',
-              background: 'hsl(var(--card))',
-              color: 'hsl(var(--foreground))',
+              color: 'hsl(var(--muted-foreground))',
             }}
           >
-            <Terminal size={15} />
-            <span className="hidden sm:inline">{sidebarOpen ? 'Close Trace' : 'Trace'}</span>
+            <Rabbit size={13} />
+            <span className="hidden sm:inline">Haiku</span>
           </button>
-        </motion.div>
+
+          {/* Evil toggle */}
+          <button
+            onClick={() => setEvil(!evil)}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all"
+            style={evil ? {
+              background: 'hsl(var(--cloak-red) / 0.15)',
+              color: 'hsl(var(--cloak-red))',
+              border: '1px solid hsl(var(--cloak-red) / 0.3)',
+            } : {
+              border: '1px solid hsl(var(--border))',
+              color: 'hsl(var(--muted-foreground))',
+            }}
+          >
+            <Skull size={13} />
+            <span className="hidden sm:inline">Evil</span>
+          </button>
+
+          {/* Trace toggle */}
+          <motion.div whileTap={{ scale: 0.95 }}>
+            <button
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-all"
+              style={sidebarOpen ? {
+                background: 'hsl(var(--primary))',
+                color: 'hsl(var(--primary-foreground))',
+                boxShadow: '0 4px 12px hsl(var(--primary) / 0.25)',
+              } : {
+                border: '1px solid hsl(var(--border))',
+                background: 'hsl(var(--card))',
+                color: 'hsl(var(--foreground))',
+              }}
+            >
+              <Terminal size={15} />
+              <span className="hidden sm:inline">{sidebarOpen ? 'Close Trace' : 'Trace'}</span>
+            </button>
+          </motion.div>
+        </div>
       </header>
 
       {/* Content */}
