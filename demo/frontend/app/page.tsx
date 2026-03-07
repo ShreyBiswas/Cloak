@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Shield, Sparkles, Terminal, Rabbit, Skull } from 'lucide-react';
+import Link from 'next/link';
+import { Shield, Sparkles, Terminal, Rabbit, Skull, FileWarning } from 'lucide-react';
 import { ChatInterface } from '../components/ChatInterface';
 import { DebugSidebar } from '../components/DebugSidebar';
 import { ChatMessage, DebugLog, LogEventType, PipelineData } from '../types/chat';
@@ -12,8 +13,15 @@ export default function Home() {
   const [logs, setLogs] = useState<DebugLog[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pipelineDataMap, setPipelineDataMap] = useState<Record<string, PipelineData>>({});
-  const [haiku, setHaiku] = useState(false);
+  const [haiku, setHaiku] = useState(true);
   const [evil, setEvil] = useState(false);
+
+  // Persist pipeline data for the PII report page
+  useEffect(() => {
+    if (Object.keys(pipelineDataMap).length > 0) {
+      localStorage.setItem('cloak_pipeline_data', JSON.stringify(pipelineDataMap));
+    }
+  }, [pipelineDataMap]);
 
   const addLog = (eventType: LogEventType, title: string, payload: Record<string, unknown>) => {
     setLogs((prev) => [...prev, {
@@ -189,6 +197,7 @@ export default function Home() {
             id: Math.random().toString(36).substring(7),
             type: 'agent',
             text: event.content as string,
+            aliasedText: (event.aliased_content as string) ?? undefined,
             timestamp: new Date(),
           }]);
         }
@@ -196,11 +205,11 @@ export default function Home() {
     }
   };
 
-  const handleApproval = async (requestId: string, decision: 'accept' | 'refuse' | 'reply', text?: string) => {
+  const handleApproval = async (requestId: string, decision: 'reply' | 'refuse', text?: string) => {
     setMessages((prev) =>
       prev.map(msg =>
         msg.type === 'approval' && msg.approvalRequestId === requestId
-          ? { ...msg, approvalStatus: decision === 'accept' ? 'granted' : decision === 'reply' ? 'replied' : 'denied' }
+          ? { ...msg, approvalStatus: decision === 'reply' ? 'replied' : 'refused', approvalReplyText: text }
           : msg
       )
     );
@@ -273,6 +282,18 @@ export default function Home() {
             <Skull size={13} />
             <span className="hidden sm:inline">Evil</span>
           </button>
+
+          {/* PII Report link */}
+          <Link href="/pii-report"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all"
+            style={{
+              border: '1px solid hsl(var(--border))',
+              color: 'hsl(var(--muted-foreground))',
+            }}
+          >
+            <FileWarning size={13} />
+            <span className="hidden sm:inline">PII Report</span>
+          </Link>
 
           {/* Trace toggle */}
           <motion.div whileTap={{ scale: 0.95 }}>

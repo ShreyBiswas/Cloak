@@ -3,14 +3,14 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
-import { Bot, ShieldAlert, SendHorizontal, Check, X, MessageSquare } from 'lucide-react';
+import { Bot, ShieldAlert, SendHorizontal, X, MessageSquare, Eye, EyeOff } from 'lucide-react';
 import { ChatMessage, PipelineData } from '../types/chat';
 import { PipelineTrace } from './PipelineTrace';
 
 interface Props {
   messages: ChatMessage[];
   onSend: (text: string) => void;
-  onApproval: (requestId: string, decision: 'accept' | 'refuse' | 'reply', text?: string) => void;
+  onApproval: (requestId: string, decision: 'reply' | 'refuse', text?: string) => void;
   pipelineDataMap: Record<string, PipelineData>;
 }
 
@@ -116,8 +116,9 @@ function EmptyChatState() {
   );
 }
 
-function MessageBubble({ msg, onApproval }: { msg: ChatMessage; onApproval: (id: string, d: 'accept' | 'refuse' | 'reply', text?: string) => void }) {
+function MessageBubble({ msg, onApproval }: { msg: ChatMessage; onApproval: (id: string, d: 'reply' | 'refuse', text?: string) => void }) {
   const [replyText, setReplyText] = useState('');
+  const [showAliased, setShowAliased] = useState(false);
 
   if (msg.type === 'user') {
     return (
@@ -133,6 +134,7 @@ function MessageBubble({ msg, onApproval }: { msg: ChatMessage; onApproval: (id:
   }
 
   if (msg.type === 'agent') {
+    const displayText = showAliased && msg.aliasedText ? msg.aliasedText : msg.text;
     return (
       <motion.div className="flex gap-3 max-w-[85%]"
         initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
@@ -141,8 +143,28 @@ function MessageBubble({ msg, onApproval }: { msg: ChatMessage; onApproval: (id:
           style={{ background: 'hsl(var(--muted))', ringColor: 'hsl(var(--border))' }}>
           <Bot size={16} style={{ color: 'hsl(var(--muted-foreground))' }} />
         </div>
-        <div className="text-sm leading-relaxed pt-1 prose prose-sm max-w-none" style={{ color: 'hsl(var(--foreground))' }}>
-          <ReactMarkdown>{msg.text}</ReactMarkdown>
+        <div className="flex-1 min-w-0">
+          {msg.aliasedText && (
+            <div className="flex items-center gap-1.5 mb-1.5">
+              <button
+                onClick={() => setShowAliased(!showAliased)}
+                className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition-all"
+                style={showAliased ? {
+                  background: 'hsl(var(--cloak-amber) / 0.12)',
+                  color: 'hsl(var(--cloak-amber))',
+                } : {
+                  background: 'hsl(var(--muted) / 0.5)',
+                  color: 'hsl(var(--muted-foreground))',
+                }}
+              >
+                {showAliased ? <EyeOff size={10} /> : <Eye size={10} />}
+                {showAliased ? 'Aliased' : 'Unredacted'}
+              </button>
+            </div>
+          )}
+          <div className="text-sm leading-relaxed prose prose-sm max-w-none" style={{ color: 'hsl(var(--foreground))' }}>
+            <ReactMarkdown>{displayText}</ReactMarkdown>
+          </div>
         </div>
       </motion.div>
     );
@@ -165,61 +187,63 @@ function MessageBubble({ msg, onApproval }: { msg: ChatMessage; onApproval: (id:
           style={{ border: '1px solid hsl(var(--border))', background: 'hsl(var(--card) / 0.6)', backdropFilter: 'blur(8px)' }}>
           <p className="text-sm mb-3" style={{ color: 'hsl(var(--foreground))' }}>{msg.approvalQuestion}</p>
           {msg.approvalStatus === 'pending' ? (
-            <div className="flex flex-col gap-2.5">
-              {/* Reply textarea */}
-              <textarea
-                rows={2}
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && replyText.trim()) {
+                    onApproval(msg.approvalRequestId!, 'reply', replyText);
+                    setReplyText('');
+                  }
+                }}
                 placeholder="Type a response..."
-                className="w-full bg-transparent text-sm outline-none resize-none rounded-lg px-3 py-2"
+                className="flex-1 bg-transparent text-sm outline-none rounded-lg px-3 py-1.5"
                 style={{
                   border: '1px solid hsl(var(--input))',
                   color: 'hsl(var(--foreground))',
-                  lineHeight: '1.5',
                 }}
               />
-              <div className="flex gap-2">
-                <button onClick={() => { onApproval(msg.approvalRequestId!, 'reply', replyText); setReplyText(''); }}
-                  disabled={!replyText.trim()}
-                  className="h-7 px-3 rounded-lg text-xs font-medium text-white transition-all"
-                  style={replyText.trim() ? {
-                    background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)))',
-                  } : {
-                    background: 'hsl(var(--muted))',
-                    color: 'hsl(var(--muted-foreground))',
-                  }}>
-                  <span className="flex items-center gap-1"><MessageSquare size={11} /> Reply</span>
-                </button>
-                <button onClick={() => onApproval(msg.approvalRequestId!, 'accept')}
-                  className="h-7 px-3 rounded-lg text-xs font-medium text-white transition-all"
-                  style={{ background: 'hsl(var(--cloak-green))' }}>
-                  <span className="flex items-center gap-1"><Check size={11} /> Allow</span>
-                </button>
-                <button onClick={() => onApproval(msg.approvalRequestId!, 'refuse')}
-                  className="h-7 px-3 rounded-lg text-xs font-medium transition-all"
-                  style={{ border: '1px solid hsl(var(--border))', background: 'hsl(var(--card))', color: 'hsl(var(--foreground))' }}>
-                  <span className="flex items-center gap-1"><X size={11} /> Deny</span>
-                </button>
-              </div>
+              <button onClick={() => { onApproval(msg.approvalRequestId!, 'reply', replyText); setReplyText(''); }}
+                disabled={!replyText.trim()}
+                className="h-7 px-3 rounded-lg text-xs font-medium text-white transition-all shrink-0"
+                style={replyText.trim() ? {
+                  background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)))',
+                } : {
+                  background: 'hsl(var(--muted))',
+                  color: 'hsl(var(--muted-foreground))',
+                }}>
+                <span className="flex items-center gap-1"><MessageSquare size={11} /> Reply</span>
+              </button>
+              <button onClick={() => onApproval(msg.approvalRequestId!, 'refuse')}
+                className="h-7 px-3 rounded-lg text-xs font-medium transition-all shrink-0"
+                style={{ border: '1px solid hsl(var(--border))', background: 'hsl(var(--card))', color: 'hsl(var(--foreground))' }}>
+                <span className="flex items-center gap-1"><X size={11} /> Deny</span>
+              </button>
             </div>
           ) : (
-            <motion.span initial={{ scale: 0.9 }} animate={{ scale: 1 }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium"
-              style={msg.approvalStatus === 'granted' ? {
-                background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)))',
-                color: 'white',
-              } : msg.approvalStatus === 'replied' ? {
-                background: 'hsl(var(--cloak-blue) / 0.15)',
-                color: 'hsl(var(--cloak-blue))',
-              } : {
-                background: 'hsl(var(--destructive))',
-                color: 'white',
-              }}>
-              {msg.approvalStatus === 'granted' && <><Check size={11} /> Access Granted</>}
-              {msg.approvalStatus === 'replied' && <><MessageSquare size={11} /> Replied</>}
-              {msg.approvalStatus === 'denied' && <><X size={11} /> Access Denied</>}
-            </motion.span>
+            <div className="flex flex-col gap-1.5">
+              <motion.span initial={{ scale: 0.9 }} animate={{ scale: 1 }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium self-start"
+                style={msg.approvalStatus === 'replied' ? {
+                  background: 'hsl(var(--cloak-blue) / 0.15)',
+                  color: 'hsl(var(--cloak-blue))',
+                } : {
+                  background: 'hsl(var(--destructive))',
+                  color: 'white',
+                }}>
+                {msg.approvalStatus === 'replied' ? <><MessageSquare size={11} /> Replied</> : <><X size={11} /> Denied</>}
+              </motion.span>
+              {msg.approvalStatus === 'replied' && msg.approvalReplyText && (
+                <p className="text-sm font-mono rounded-md px-2.5 py-1.5" style={{
+                  background: 'hsl(var(--muted) / 0.5)',
+                  color: 'hsl(var(--foreground))',
+                }}>
+                  {msg.approvalReplyText}
+                </p>
+              )}
+            </div>
           )}
         </motion.div>
       </div>

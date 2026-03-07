@@ -220,10 +220,18 @@ async def pipeline(req: PipelineRequest):
                 )
 
             # -- Step 4: Unredact and send final answer --
+            aliased_text = payload.response_text
             final_text = neg_alias_map.unredact(payload.response_text)
             if code_output:
+                aliased_text += "\n\n**Code Output:**\n```\n" + code_output + "```"
                 final_text += "\n\n**Code Output:**\n```\n" + code_output + "```"
-            event_queue.put({"type": "agent_message", "content": final_text})
+            event_queue.put(
+                {
+                    "type": "agent_message",
+                    "content": final_text,
+                    "aliased_content": aliased_text,
+                }
+            )
 
         except Exception:
             traceback.print_exc()

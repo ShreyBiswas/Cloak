@@ -1,13 +1,15 @@
 export type MessageType = 'user' | 'agent' | 'approval';
-export type ApprovalStatus = 'pending' | 'granted' | 'denied' | 'replied';
+export type ApprovalStatus = 'pending' | 'replied' | 'refused';
 export type LogEventType = 'redaction' | 'negotiation' | 'decision' | 'execution' | 'tool_result';
 
 export interface ChatMessage {
   id: string;
   type: MessageType;
   text: string;
+  aliasedText?: string;
   approvalQuestion?: string;
   approvalStatus?: ApprovalStatus;
+  approvalReplyText?: string;
   approvalRequestId?: string;
   exchangeId?: string;
   timestamp: Date;
