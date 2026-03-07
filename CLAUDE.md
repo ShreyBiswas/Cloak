@@ -28,6 +28,10 @@ Python (`src/`), TypeScript (`demo/`), Claude Code SDK (remote LLM), Fireworks (
 - Type hints on all signatures, Pydantic models for all schemas
 - Aliases must be safe against naive string replacement (use prefixed aliases like `person_lawyer_1`, not common words)
 
+## Current Focus
+
+Shrey is working on **Negotiation** (`src/negotiation/`). This is the component that sends redacted prompts to the remote LLM and mediates info requests back through the local SLM gatekeeper.
+
 ## Git Workflow
 
 - Branch structure: `main` → `parth` → `parth/feature-name`
