@@ -15,7 +15,7 @@ Components communicate via files. Schemas in README.md.
 
 ## Tech Stack
 
-Python (`src/`), TypeScript (`demo/`), Claude Code SDK (remote LLM), Fireworks (local SLM), Pydantic for all schemas.
+Python (`src/`), TypeScript (`demo/`), Claude Code SDK (remote LLM), HuggingFace Inference API (local SLM), Pydantic for all schemas.
 
 ## Tooling
 

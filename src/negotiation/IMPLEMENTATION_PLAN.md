@@ -2,7 +2,7 @@
 
 ## Context
 
-Cloak is a PII-shielding proxy for LLM agents. The **Negotiation** component is the only piece that crosses the network boundary. It receives redacted prompts from Redaction, mediates a back-and-forth with a remote LLM (Claude Sonnet) while a local SLM gatekeeper (Kimi K2 on Fireworks) decides what info is safe to reveal, and produces an ExecutionPayload for Sandboxing.
+Cloak is a PII-shielding proxy for LLM agents. The **Negotiation** component is the only piece that crosses the network boundary. It receives redacted prompts from Redaction, mediates a back-and-forth with a remote LLM (Claude Sonnet) while a local SLM gatekeeper (Qwen 2.5 72B on HuggingFace) decides what info is safe to reveal, and produces an ExecutionPayload for Sandboxing.
 
 ## File Structure
 
@@ -12,7 +12,7 @@ src/negotiation/
     __init__.py             -- Public API exports
     schemas.py              -- All Pydantic models
     remote_llm.py           -- Anthropic SDK client + tool definitions
-    gatekeeper.py           -- SLM gatekeeper (Fireworks OpenAI-compat)
+    gatekeeper.py           -- SLM gatekeeper (HuggingFace OpenAI-compat)
     orchestrator.py         -- Main negotiation loop
     user_input.py           -- CLI user-defer handler (injectable)
     config.py               -- NegotiationConfig (pydantic-settings, loads .env)
@@ -43,8 +43,8 @@ src/negotiation/
 
 ## SLM Gatekeeper (gatekeeper.py)
 
-- SDK: `openai` client pointed at Fireworks endpoint.
-- Model: `accounts/fireworks/models/kimi-k2-instruct` (configurable).
+- SDK: `openai` client pointed at HuggingFace Inference API endpoint.
+- Model: `Qwen/Qwen2.5-72B-Instruct` (configurable).
 - Structured output via `response_format={"type": "json_object"}`.
 - `GatekeeperClient.evaluate()` returns `NegotiationDecision`.
 - Malformed JSON defaults to `defer_to_user` (safest).

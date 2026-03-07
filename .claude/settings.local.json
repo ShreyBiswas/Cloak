@@ -1,19 +1,15 @@
 {
   "permissions": {
+    "allow": [
+      "WebFetch(domain:publicsuffix.org)",
+      "Bash(git fetch:*)"
+    ],
     "deny": [
       "mcp__claude-in-chrome__*",
       "mcp__claude_ai_Gmail__*",
       "mcp__claude_ai_Google_Calendar__*",
       "mcp__claude_ai_Google_Tasks_Composio__*"
-    ],
-    "allow": [
-      "WebFetch(domain:publicsuffix.org)"
     ]
-  },
-  "outputStyle": "default",
-  "sandbox": {
-    "enabled": true,
-    "autoAllowBashIfSandboxed": true
   },
   "hooks": {
     "PostToolUse": [
@@ -49,5 +45,10 @@
         ]
       }
     ]
+  },
+  "outputStyle": "default",
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true
   }
 }
