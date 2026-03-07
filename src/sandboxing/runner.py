@@ -158,12 +158,7 @@ def check_and_run(action_code: str, alias_to_value: dict[str, str]) -> object:
     if report.recommendation == "block":
         raise UnsafeCodeError(report)
 
-    # Substitute aliases with real values.  Longer aliases are replaced first
-    # to avoid partial matches (e.g. person_1 inside person_10).
-    resolved = action_code
-    for alias, value in sorted(alias_to_value.items(), key=lambda kv: len(kv[0]), reverse=True):
-        resolved = resolved.replace(alias, value)
-    print(resolved, file=sys.stderr)
+    raw_values = _normalize_values(alias_to_value)
 
     if report.language == "bash":
         return _run_bash(_substitute_bash(action_code, raw_values))

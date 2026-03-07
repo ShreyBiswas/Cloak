@@ -8,6 +8,8 @@ import queue
 import sys
 import threading
 import traceback
+from datetime import datetime
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI
@@ -109,6 +111,16 @@ async def pipeline(req: PipelineRequest):
                 on_event=on_event,
                 verbose=True,
             )
+
+            # -- Log pre-substitution LLM response --
+            log_dir = Path("logs")
+            log_dir.mkdir(exist_ok=True)
+            with open(log_dir / "llm_responses.txt", "a", encoding="utf-8") as f:
+                f.write(f"--- {datetime.now():%Y-%m-%d %H:%M:%S} | request_id: {payload.request_id} ---\n")
+                f.write("[Response Text]\n")
+                f.write(payload.response_text + "\n\n")
+                f.write("[Action Script]\n")
+                f.write((payload.action_script or "None") + "\n\n")
 
             # -- Step 3: Sandbox & execute action_script (if any) --
             code_output = None
