@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -14,9 +15,11 @@ class AliasMap(BaseModel):
         self.value_to_alias[value] = alias
 
     def redact(self, text: str) -> str:
-        """Replace real values with aliases (longest-first to avoid partial matches)."""
+        """Replace real values with aliases (case-insensitive, longest-first)."""
         for value in sorted(self.value_to_alias, key=len, reverse=True):
-            text = text.replace(value, self.value_to_alias[value])
+            # Case-insensitive replacement to catch user retyping with different casing
+            pattern = re.compile(re.escape(value), re.IGNORECASE)
+            text = pattern.sub(self.value_to_alias[value], text)
         return text
 
     def unredact(self, text: str) -> str:
@@ -58,7 +61,9 @@ class NegotiationDecision(BaseModel):
     request_id: str
     llm_question: str
     decision: Literal["accept", "refuse", "defer_to_user"]
+    reasoning: str = ""
     new_aliases: dict[str, str] = Field(default_factory=dict)
+    direct_answer: str | None = None
 
 
 class GatekeeperContext(BaseModel):

@@ -1,4 +1,4 @@
-"""Test harness: python -m src.negotiation [--interactive]"""
+"""Test harness: python -m src.negotiation [--interactive] [--haiku]"""
 
 from __future__ import annotations
 
@@ -17,7 +17,6 @@ OUTPUT_DIR = Path("output/negotiation_runs")
 def _auto_refuse(question: str, alias_map: AliasMap) -> str | None:
     print(f"[CLOAK] Auto-refusing: {question}")
     return None
-
 
 
 SCENARIOS: list[dict] = [
@@ -73,13 +72,10 @@ SCENARIOS: list[dict] = [
             "with person_doctor_1 to next week."
         ),
         "original": (
-            "Call 555-0123 to reschedule Emma Wilson's appointment "
-            "with Dr. Patel to next week."
+            "Call 555-0123 to reschedule Emma Wilson's appointment with Dr. Patel to next week."
         ),
     },
 ]
-
-
 
 
 def write_output(name: str, payload: ExecutionPayload) -> Path:
@@ -173,15 +169,17 @@ def run_interactive(config: NegotiationConfig) -> None:
 
     path = write_output("interactive", payload)
 
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print("[CLOAK] === Final Result ===")
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
     print(f"\n--- Response (redacted) ---\n{payload.response_text}")
     if payload.action_script:
         print(f"\n--- Action Script (redacted) ---\n{payload.action_script}")
     print(f"\n--- Response (unredacted) ---\n{payload.alias_map.unredact(payload.response_text)}")
     if payload.action_script:
-        print(f"\n--- Action Script (unredacted) ---\n{payload.alias_map.unredact(payload.action_script)}")
+        print(
+            f"\n--- Action Script (unredacted) ---\n{payload.alias_map.unredact(payload.action_script)}"
+        )
     print(f"\n--- Alias Map ---\n{json.dumps(payload.alias_map.alias_to_value, indent=2)}")
     print(f"\n[CLOAK] Written to: {path}")
 
@@ -190,9 +188,9 @@ def run_batch(config: NegotiationConfig) -> None:
     """Batch mode: run all hardcoded scenarios."""
     for scenario in SCENARIOS:
         name = scenario["name"]
-        print(f"\n{'='*60}")
+        print(f"\n{'=' * 60}")
         print(f"[CLOAK] Scenario: {name}")
-        print(f"{'='*60}")
+        print(f"{'=' * 60}")
 
         alias_map = AliasMap()
         for alias, value in scenario["aliases"].items():
@@ -232,6 +230,9 @@ def run_batch(config: NegotiationConfig) -> None:
 
 def main() -> None:
     config = NegotiationConfig()
+
+    if "--haiku" in sys.argv:
+        config.remote_model = "claude-haiku-4-5-20251001"
 
     if "--interactive" in sys.argv or "-i" in sys.argv:
         run_interactive(config)
