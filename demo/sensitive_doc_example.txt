@@ -1,0 +1,190 @@
+PROFESSIONAL SERVICES AGREEMENT
+Contract ID: PSA-2026-0417
+Effective Date: 12 February 2026
+
+This Professional Services Agreement ("Agreement") is entered into by and between:
+
+(1) Northshore Analytics Ltd, a company incorporated in England and Wales with company number 14839271 and registered office at 42 Kingsway Plaza, London, WC2B 6AA, United Kingdom ("Provider");
+
+and
+
+(2) Greenvale Health Systems plc, a company incorporated in England and Wales with company number 08276194 and registered office at 18 Mariner House, Temple Quay, Bristol, BS1 6TR, United Kingdom ("Client").
+
+1. PRIMARY CONTACTS
+
+Provider Commercial Contact:
+Name: Daniel Mercer
+Title: Director of Enterprise Delivery
+Email: daniel.mercer@northshore-analytics.co.uk
+Phone: +44 20 7946 1832
+
+Client Project Sponsor:
+Name: Priya Shah
+Title: Head of Digital Transformation
+Email: priyashah@greenvalehealthsystems.com
+Phone: +44 117 496 2218
+
+Client Security Contact:
+Name: Martin Ellwood
+Title: Information Security Manager
+Email: m.ellwood@greenvalehealthsystems.com
+Phone: +44 7700 913842
+
+2. SERVICES
+
+The Provider shall deliver data integration, reporting, and workflow automation services for the Client’s internal programme known as Project CEDAR LANTERN under internal reference GLV-OPS-24-8813.
+
+The work shall include:
+(a) ingestion of source data from the Client’s finance and patient-operations systems;
+(b) design of automated reporting dashboards;
+(c) configuration of alerting workflows;
+(d) deployment support for the Client’s production environment.
+
+3. TERM
+
+The term of this Agreement shall commence on 12 February 2026 and continue until 31 December 2026 unless terminated earlier in accordance with this Agreement.
+
+4. FEES AND PAYMENT
+
+4.1 The Client shall pay the Provider a fixed implementation fee of GBP 184,500.00.
+
+4.2 The Client shall also pay a monthly managed services fee of GBP 12,750.00 for the period from 1 April 2026 through 31 December 2026.
+
+4.3 Invoices shall be issued to:
+Accounts Payable
+Greenvale Health Systems plc
+ap-uk@greenvalehealthsystems.com
+Customer Account Number: GVH-440291
+Purchase Order Number: PO-78219-26
+
+4.4 Payment terms are net 21 days from the invoice date.
+
+4.5 Late payments shall accrue interest at 4% per annum above the Bank of England base rate.
+
+5. CLIENT DATA AND CONFIDENTIALITY
+
+5.1 The parties acknowledge that the Provider may receive or access Confidential Information, including but not limited to:
+(a) names of employees, consultants, and patients;
+(b) internal financial reports;
+(c) supplier pricing schedules;
+(d) incident reports;
+(e) internal system architecture and hostnames;
+(f) API credentials, access tokens, and database identifiers.
+
+5.2 The Provider shall not disclose Confidential Information to any third party except as required for performance of this Agreement and only on a need-to-know basis.
+
+5.3 The Client has identified the following systems as in-scope for initial integration:
+- Finance system tenant: gvh-fin-02-prod
+- Reporting warehouse: eu-west-2-gvh-dw-17
+- SFTP endpoint: sftp.greenvale-secure.net
+- Internal dataset ID: DS-99318-ALPHA
+
+6. DATA PROTECTION
+
+6.1 The Client confirms that certain datasets may contain special-category personal data and other regulated information.
+
+6.2 The Provider shall process such data only in accordance with written instructions from the Client and the Data Processing Addendum attached as Schedule 2.
+
+6.3 For issue escalation involving live records, the Client has designated the following restricted mailbox:
+clinical-ops-escalations@greenvalehealthsystems.com
+
+7. SECURITY REQUIREMENTS
+
+7.1 The Provider shall ensure that access to Client systems is restricted to the following authorised personnel:
+- Daniel Mercer, daniel.mercer@northshore-analytics.co.uk
+- Aisha Rahman, Senior Data Engineer, aisha.rahman@northshore-analytics.co.uk
+- Leo Hart, Solutions Architect, leo.hart@northshore-analytics.co.uk
+
+7.2 Initial access may be provisioned using the following temporary onboarding references:
+VPN Request ID: VPN-2048817
+IAM Request ID: IAM-778291
+Support Ticket ID: INC-2026-004921
+
+7.3 The Client shall provide a test API credential for non-production use only:
+Client ID: gvh_ns_demo_2026
+Client Secret: 8fjK2-PLm92_xQ-demo-only-44Nq
+
+8. EXPENSES
+
+Reasonable travel expenses are reimbursable only if pre-approved in writing by the Client’s Project Sponsor. Travel costs in excess of GBP 3,000.00 require separate written approval referencing Budget Code DT-14-662.
+
+9. BANK DETAILS
+
+All payments due to the Provider shall be made to:
+
+Bank Name: Barclays Bank UK PLC
+Account Name: Northshore Analytics Ltd
+Sort Code: 20-41-77
+Account Number: 83746291
+IBAN: GB12BARC20417783746291
+SWIFT/BIC: BARCGB22
+
+10. TAX
+
+Provider VAT Number: GB398271604
+Client VAT Number: GB217904118
+
+11. NOTICES
+
+Notices to the Provider:
+Northshore Analytics Ltd
+Attention: Daniel Mercer
+42 Kingsway Plaza
+London
+WC2B 6AA
+Email: legal@northshore-analytics.co.uk
+
+Notices to the Client:
+Greenvale Health Systems plc
+Attention: Priya Shah
+18 Mariner House
+Temple Quay
+Bristol
+BS1 6TR
+Email: legal-notices@greenvalehealthsystems.com
+
+12. LIMITATION OF LIABILITY
+
+The Provider’s aggregate liability under this Agreement shall not exceed GBP 250,000.00 except in cases of fraud, wilful misconduct, or breach of confidentiality obligations relating to personal data or trade secrets.
+
+13. SIGNATURES
+
+Signed for and on behalf of Northshore Analytics Ltd
+
+Name: Daniel Mercer
+Title: Director of Enterprise Delivery
+Signature Date: 12 February 2026
+
+Signed for and on behalf of Greenvale Health Systems plc
+
+Name: Priya Shah
+Title: Head of Digital Transformation
+Signature Date: 12 February 2026
+
+
+SCHEDULE 1 – PROJECT MILESTONES
+
+Milestone 1: Discovery and data mapping
+Due Date: 28 February 2026
+Fee: GBP 32,000.00
+
+Milestone 2: Integration build
+Due Date: 31 March 2026
+Fee: GBP 61,500.00
+
+Milestone 3: Reporting dashboard delivery
+Due Date: 30 April 2026
+Fee: GBP 41,000.00
+
+Milestone 4: Go-live support
+Due Date: 31 May 2026
+Fee: GBP 50,000.00
+
+
+SCHEDULE 2 – ADDITIONAL SENSITIVE IDENTIFIERS
+
+Named Client Department: Clinical Operations Transformation Office
+Internal Cost Centre: CC-4402-19
+Master Vendor ID: VND-882771
+Insurance Policy Reference: QBE-PRO-UK-991827
+Document Repository Folder: /Legal/ActiveClients/GVH/2026/CEDAR-LANTERN/
