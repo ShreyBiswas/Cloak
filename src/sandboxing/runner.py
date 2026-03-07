@@ -48,6 +48,14 @@ def _substitute_in_strings_regex(code: str, raw_values: dict[str, str]) -> str:
     sorted_aliases = sorted(raw_values.keys(), key=len, reverse=True)
 
     def _replace(match: re.Match[str]) -> str:
+        # Skip f-strings — look for f/F prefix before the opening quote
+        start = match.start()
+        prefix_pos = start - 1
+        while prefix_pos >= 0 and code[prefix_pos] in "rRbBuU":
+            prefix_pos -= 1
+        if prefix_pos >= 0 and code[prefix_pos] in "fF":
+            return match.group(0)
+
         s = match.group(0)
         for alias in sorted_aliases:
             s = s.replace(alias, raw_values[alias])

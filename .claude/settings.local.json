@@ -2,7 +2,8 @@
   "permissions": {
     "allow": [
       "WebFetch(domain:publicsuffix.org)",
-      "Bash(git fetch:*)"
+      "Bash(git fetch:*)",
+      "Bash(git rebase:*)"
     ],
     "deny": [
       "mcp__claude-in-chrome__*",

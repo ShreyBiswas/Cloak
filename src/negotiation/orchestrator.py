@@ -13,7 +13,6 @@ from .schemas import (
     RedactedRequest,
 )
 
-
 SYSTEM_PROMPT_TEMPLATE = """\
 You are a helpful assistant operating in a privacy-preserving system. The user's \
 request contains ALIASES that replace private information. You will NEVER see the \
@@ -23,19 +22,46 @@ the user sees or runs it.
 
 Aliases present: {alias_names}
 
+IMPORTANT: Alias names are INFORMATIVE. They follow the pattern category_descriptor_N \
+and tell you the type and role of the data. For example, person_lawyer_1 is a \
+person who is a lawyer, home_address_1 is a home address, destination_city_1 is \
+a destination city. Use this semantic information to reason about aliases without \
+needing their real values.
+
 Rules:
+- Write action scripts in REPL style: top-level statements that run directly, \
+print results as they go, and assign the final answer to a variable called \
+`result`. Do NOT wrap everything in a `main()` function or use \
+`if __name__ == "__main__":` guards — the sandbox evaluates the code directly \
+as a module body, not as a script entry point.
 - Treat aliases as opaque variables. Write code and responses using them directly.
 - Your code WILL be executed with real values substituted as STRINGS. Every alias \
 becomes a quoted string at runtime (e.g. `milestone_fee_1` becomes `"GBP 32,000.00"`). \
-If you need to do arithmetic, parse the string first: \
+So `name_1[0]` works correctly at runtime — you do NOT need to know the actual value.
+- In code, use aliases as VARIABLE NAMES or STRING LITERALS — real values will \
+be substituted before execution. NEVER hardcode or guess real values in your code.
+- For string arguments (e.g. function calls, print statements), pass the alias \
+inside a string literal: `func("alias_1")` → becomes `func("John Smith")` at \
+runtime. This is safe even when real values contain spaces or special characters.
+- For variable-style use (e.g. dict keys, assignments, calling methods on the \
+value), use the alias bare: `alias_1.upper()`, `d[alias_1]`.
+- If you need to do arithmetic, parse the string first: \
 `float(milestone_fee_1.replace(",", "").split()[-1])` to extract the number.
 - NEVER ask for the real/actual values behind aliases. You don't need them.
-- **Proactively use ask_for_info** whenever your answer would be more accurate, \
-specific, or useful by knowing a PROPERTY of an alias. Examples: "What city is \
-address_1 in?", "What currency is fee_1 denominated in?", "Is person_name_1 male \
-or female (for honorifics)?", "What industry is company_name_1 in?". \
-Do NOT guess or infer properties from alias names -- always ask. \
-It is better to ask one question and give a precise answer than to guess and be wrong.
+- **Proactively use ask_for_info** to ask about PROPERTIES of aliases rather than \
+computing things yourself. Examples: "Do person_name_1 and person_name_2 have \
+rhyming last names?", "What city is address_1 in?", "What currency is \
+fee_1 denominated in?", "Is person_name_1 male or female (for honorifics)?", \
+"What industry is company_name_1 in?". This is always preferred over code — \
+the gatekeeper can answer with a simple fact, revealing nothing about the raw \
+values themselves.
+- Do NOT guess or infer properties from alias names — always ask.
+- Only fall back to code when ask_for_info is refused or the property is \
+genuinely unavailable. For example: if the gatekeeper refuses a rhyme question, \
+compute `person_name_1.split()[-1][-3:]` as a last resort.
+- Ask for ONE piece of information per ask_for_info call. Do not bundle multiple \
+questions together — a bundled request is more likely to be refused entirely. \
+Ask the most important thing first, then ask follow-ups if needed.
 - You may also ask about genuinely missing information not covered by any alias \
 (e.g. a departure city when only the destination is given).
 - A privacy gatekeeper will evaluate each ask_for_info request and either answer, \
@@ -84,13 +110,9 @@ def _summarize_messages(messages: list[dict]) -> str:
                 if btype == "text":
                     parts.append(f"{role}: {block['text'][:200]}")
                 elif btype == "tool_use":
-                    parts.append(
-                        f"{role}: [tool_use:{block['name']}] {str(block['input'])[:200]}"
-                    )
+                    parts.append(f"{role}: [tool_use:{block['name']}] {str(block['input'])[:200]}")
                 elif btype == "tool_result":
-                    parts.append(
-                        f"{role}: [tool_result] {block.get('content', '')[:200]}"
-                    )
+                    parts.append(f"{role}: [tool_result] {block.get('content', '')[:200]}")
     return "\n".join(parts[-6:])  # last few exchanges
 
 
@@ -114,6 +136,7 @@ def run_negotiation(
     on_event: Callable[[str, dict], None] | None = None,
     max_rounds: int | None = None,
     verbose: bool = False,
+    audit_rounds: list[dict] | None = None,
 ) -> ExecutionPayload:
     if config is None:
         config = NegotiationConfig()
@@ -121,9 +144,7 @@ def run_negotiation(
     if max_rounds is None:
         max_rounds = config.max_rounds
 
-    remote = RemoteLLMClient(
-        api_key=config.anthropic_api_key, model=config.remote_model
-    )
+    remote = RemoteLLMClient(api_key=config.anthropic_api_key, model=config.remote_model)
     gatekeeper = GatekeeperClient(
         api_key=config.huggingface_api_key,
         base_url=config.huggingface_base_url,
@@ -197,6 +218,8 @@ def run_negotiation(
                      "llm_question": result.question,
                      "new_aliases": list(decision.new_aliases.keys())},
         })
+        if decision.reasoning:
+            _log(verbose, f"  [Gatekeeper] Reasoning: {decision.reasoning}")
 
         if decision.decision == "accept":
             # Update alias map with new aliases, but only send alias names to LLM
@@ -204,14 +227,15 @@ def run_negotiation(
                 alias_map.add_mapping(alias, real_value)
                 _log(verbose, f"    New alias: {alias} -> (real value stored locally)")
             alias_names = ", ".join(decision.new_aliases.keys())
-            tool_result_text = (
-                f"The information you requested is available as: {alias_names}"
-            )
+            tool_result_text = f"The information you requested is available as: {alias_names}"
 
         elif decision.decision == "refuse":
             _log(verbose, "    Info request refused.")
             tool_result_text = (
-                "This information cannot be provided. Proceed with what you have."
+                "This information cannot be provided directly. "
+                "Try a code-based approach instead — compute what you need "
+                "from the alias variables at runtime (e.g. alias.split()[-1], "
+                "alias[-2:], alias[0]) rather than asking for it."
             )
 
         else:  # defer_to_user
@@ -225,12 +249,29 @@ def run_negotiation(
                 user_response = user_input_fn(result.question, alias_map)
                 if user_response is None:
                     _log(verbose, "    User refused.")
-                    tool_result_text = "This information cannot be provided. Proceed with what you have."
+                    tool_result_text = (
+                        "This information cannot be provided. Proceed with what you have."
+                    )
                 else:
-                    _log(verbose, "    User provided info (passing through directly).")
-                    tool_result_text = user_response
+                    # Redact known PII from user response before sending to LLM
+                    redacted_response = alias_map.redact(user_response)
+                    _log(verbose, f"    User provided info (redacted: {redacted_response}).")
+                    tool_result_text = redacted_response
 
         _log(verbose, f"  [Tool result] {tool_result_text}")
+
+        if audit_rounds is not None:
+            audit_rounds.append(
+                {
+                    "round_number": round_num + 1,
+                    "llm_question": result.question,
+                    "llm_reasoning": result.reasoning,
+                    "gatekeeper_decision": decision.decision,
+                    "gatekeeper_reasoning": decision.reasoning,
+                    "new_aliases": list(decision.new_aliases.keys()),
+                    "tool_result_text": tool_result_text,
+                }
+            )
 
         # Append tool_result to messages
         messages.append(

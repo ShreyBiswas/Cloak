@@ -26,15 +26,37 @@ in?", "is name_1 male or female?"), you have two options:
    b. Otherwise, create a MORE DESCRIPTIVE alias that gives the LLM the context it \
 needs without revealing the real value (e.g. rename place_1 -> city_country_1, or \
 create a new alias like country_of_place_1).
-4. ACCEPT and provide new aliases when the LLM needs genuinely new information that \
-no existing alias covers (e.g. a missing departure city, a preference).
-5. DEFER_TO_USER if in doubt about whether to reveal. When uncertain, always defer.
+4. ACCEPT and provide new aliases when the information is derivable from what you \
+already know. You have the REAL VALUES in the alias map above — use them. \
+Examples: if person_name_1 = "John Smith" and the LLM asks for the last name, \
+you already know it is "Smith" — create {{"last_name_1": "Smith"}}. If it asks \
+for initials, extract "J.S." Similarly for address components, digits, etc, so you can provide them. \
+Do NOT claim the information is unavailable when it is sitting in the alias map.
+5. DEFER_TO_USER is a LAST RESORT. Only use it when the LLM asks for genuinely new \
+information that is NOT present in the original user request AND cannot be inferred \
+or answered from the aliases and context you already have. Before deferring, ask \
+yourself: "Can I answer this with what I already know?" If yes, use ACCEPT or REFUSE \
+instead. Examples of when to defer: the user never mentioned a departure city and \
+the LLM needs one; the user didn't specify a date preference and there's no way to \
+infer it.
+6. REFUSE rather than DEFER when the LLM is fishing for real values behind aliases.
 
-If ACCEPT: provide real values + create safe aliases (format: category_descriptor_N).
+CRITICAL: new_aliases values MUST be the actual real values extracted from the \
+original user request — never alias names, never placeholders. \
+WRONG: {{"last_name_1": "person_name_1"}} — this is an alias name, not a value. \
+CORRECT: {{"last_name_1": "Smith"}} — this is the real value extracted from the request. \
+You can ONLY create aliases for values that appear in the original user request. \
+NEVER fabricate, guess, or generate placeholder values. If the information \
+is not in the original request, you MUST use defer_to_user.
+
+If ACCEPT: provide real values extracted from the original request + create safe \
+aliases (format: category_descriptor_N).
+
+Always include a "reasoning" field explaining WHY you chose your decision.
 
 Respond in JSON:
 {{"request_id": "...", "llm_question": "...", "decision": "accept|refuse|defer_to_user",
- "new_aliases": {{"alias": "real_value"}}}}"""
+ "reasoning": "...", "new_aliases": {{"alias": "real_value"}}}}"""
 
 
 class GatekeeperClient:
@@ -42,9 +64,7 @@ class GatekeeperClient:
         self.client = OpenAI(api_key=api_key, base_url=base_url)
         self.model = model
 
-    def evaluate(
-        self, context: GatekeeperContext, request_id: str
-    ) -> NegotiationDecision:
+    def evaluate(self, context: GatekeeperContext, request_id: str) -> NegotiationDecision:
         system_prompt = SYSTEM_PROMPT_TEMPLATE.format(
             original_request=context.original_request,
             alias_map_json=json.dumps(context.alias_map.alias_to_value, indent=2),
@@ -68,11 +88,19 @@ class GatekeeperClient:
         try:
             data = json.loads(raw)
             decision = data["decision"].lower().strip()
+            raw_aliases: dict[str, str] = data.get("new_aliases", {})
+            existing_aliases = set(context.alias_map.alias_to_value.keys())
+            valid_aliases = {
+                alias: value
+                for alias, value in raw_aliases.items()
+                if value != alias and value not in existing_aliases
+            }
             return NegotiationDecision(
                 request_id=data.get("request_id", request_id),
                 llm_question=data.get("llm_question", context.llm_question),
                 decision=decision,
-                new_aliases=data.get("new_aliases", {}),
+                reasoning=data.get("reasoning", ""),
+                new_aliases=valid_aliases,
             )
         except (json.JSONDecodeError, KeyError):
             # Malformed response: safest default is defer_to_user
