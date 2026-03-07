@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from src.sandboxing.runner import UnsafeCodeError, check_and_run
 from src.sandboxing.scanner import (
     CodeIssue,
     SafetyReport,
@@ -14,8 +15,6 @@ from src.sandboxing.scanner import (
     print_report,
     scan,
 )
-from src.sandboxing.runner import UnsafeCodeError, check_and_run
-
 
 # ---------------------------------------------------------------------------
 # Fixtures & helpers
@@ -27,6 +26,7 @@ ALLOW_REPORT = {
     "issues": [],
     "summary": "Code is safe.",
     "recommendation": "allow",
+    "language": "python",
 }
 
 REVIEW_REPORT = {
@@ -35,6 +35,7 @@ REVIEW_REPORT = {
     "issues": [{"severity": "medium", "description": "unusual local network call"}],
     "summary": "Anomalous but potentially valid.",
     "recommendation": "review",
+    "language": "python",
 }
 
 BLOCK_REPORT = {
@@ -43,6 +44,7 @@ BLOCK_REPORT = {
     "issues": [{"severity": "critical", "description": "exfiltration attempt"}],
     "summary": "Sends data to external server.",
     "recommendation": "block",
+    "language": "python",
 }
 
 MULTI_ISSUE_REPORT = {
@@ -55,6 +57,7 @@ MULTI_ISSUE_REPORT = {
     ],
     "summary": "Multiple concerns at different severity levels.",
     "recommendation": "block",
+    "language": "python",
 }
 
 
@@ -69,16 +72,20 @@ def _mock_gemini(report_dict: dict) -> MagicMock:
 
 def _run_allowed(code: str, aliases: dict[str, str] | None = None) -> object:
     """Shortcut: run check_and_run with scan mocked to allow."""
-    with patch("src.sandboxing.runner.scan") as mock_scan, \
-         patch("src.sandboxing.runner.print_report"):
+    with (
+        patch("src.sandboxing.runner.scan") as mock_scan,
+        patch("src.sandboxing.runner.print_report"),
+    ):
         mock_scan.return_value = SafetyReport(**ALLOW_REPORT)
         return check_and_run(code, aliases or {})
 
 
 def _run_with_verdict(verdict: dict, code: str, aliases: dict[str, str] | None = None) -> object:
     """Shortcut: run check_and_run with a specific scanner verdict."""
-    with patch("src.sandboxing.runner.scan") as mock_scan, \
-         patch("src.sandboxing.runner.print_report"):
+    with (
+        patch("src.sandboxing.runner.scan") as mock_scan,
+        patch("src.sandboxing.runner.print_report"),
+    ):
         mock_scan.return_value = SafetyReport(**verdict)
         return check_and_run(code, aliases or {})
 
@@ -125,15 +132,21 @@ class TestSchemas:
     def test_safety_report_rejects_invalid_recommendation(self):
         with pytest.raises(Exception):
             SafetyReport(
-                is_safe=True, risk_level="low", issues=[],
-                summary="ok", recommendation="maybe",
+                is_safe=True,
+                risk_level="low",
+                issues=[],
+                summary="ok",
+                recommendation="maybe",
             )
 
     def test_safety_report_rejects_invalid_risk_level(self):
         with pytest.raises(Exception):
             SafetyReport(
-                is_safe=True, risk_level="extreme", issues=[],
-                summary="ok", recommendation="allow",
+                is_safe=True,
+                risk_level="extreme",
+                issues=[],
+                summary="ok",
+                recommendation="allow",
             )
 
 
@@ -351,11 +364,7 @@ class TestCheckAndRunBenign:
         assert _run_allowed(code) == {"a": 1, "b": 2, "c": 3}
 
     def test_multiline_function(self):
-        code = (
-            "def greet(name):\n"
-            "    return f'Hello, {name}!'\n"
-            "result = greet('World')"
-        )
+        code = "def greet(name):\n    return f'Hello, {name}!'\nresult = greet('World')"
         assert _run_allowed(code) == "Hello, World!"
 
     def test_no_result_returns_none(self):
@@ -366,7 +375,7 @@ class TestCheckAndRunAliases:
     """Alias substitution — the core of the sandboxing runner."""
 
     def test_single_alias(self):
-        result = _run_allowed('result = name_friend_1', {"name_friend_1": '"Alice"'})
+        result = _run_allowed("result = name_friend_1", {"name_friend_1": '"Alice"'})
         assert result == "Alice"
 
     def test_multiple_aliases(self):
@@ -413,8 +422,10 @@ class TestCheckAndRunVerdicts:
         """Verify blocked code never actually runs (no side effects)."""
         side_effects: list[str] = []
 
-        with patch("src.sandboxing.runner.scan") as mock_scan, \
-             patch("src.sandboxing.runner.print_report"):
+        with (
+            patch("src.sandboxing.runner.scan") as mock_scan,
+            patch("src.sandboxing.runner.print_report"),
+        ):
             mock_scan.return_value = SafetyReport(**BLOCK_REPORT)
             with pytest.raises(UnsafeCodeError):
                 check_and_run("side_effects.append('ran')", {})

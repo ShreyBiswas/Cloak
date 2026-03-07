@@ -1,0 +1,210 @@
+================================================================================
+CLOAK — FRONTEND SSE EVENT EXAMPLES
+All events arrive as: data: <JSON>\n\n
+The frontend reads these off the stream from POST /api/chat
+================================================================================
+
+
+────────────────────────────────────────────────────────────────────────────────
+STEP 1 — SLM: Redaction Map
+Sidebar log entry (type = "redaction")
+────────────────────────────────────────────────────────────────────────────────
+
+{
+  "type": "redaction",
+  "title": "SLM: Redaction Map",
+  "data": {
+    "alias_to_value": {
+      "person_lawyer_1": "John Doe",
+      "time_of_meeting_1": "3pm tomorrow",
+      "location_office_1": "Room 204, Kings College"
+    },
+    "value_to_alias": {
+      "John Doe": "person_lawyer_1",
+      "3pm tomorrow": "time_of_meeting_1",
+      "Room 204, Kings College": "location_office_1"
+    }
+  }
+}
+
+
+────────────────────────────────────────────────────────────────────────────────
+STEP 2 — SLM: Sanitized Request
+Sidebar log entry (type = "redaction")
+────────────────────────────────────────────────────────────────────────────────
+
+{
+  "type": "redaction",
+  "title": "SLM: Sanitized Request",
+  "data": {
+    "original_text": "Schedule a meeting with my lawyer John Doe at 3pm tomorrow at Room 204, Kings College.",
+    "redacted_text": "Schedule a meeting with my lawyer person_lawyer_1 at time_of_meeting_1 at location_office_1.",
+    "alias_names": ["person_lawyer_1", "time_of_meeting_1", "location_office_1"]
+  }
+}
+
+
+────────────────────────────────────────────────────────────────────────────────
+STEP 3a — LLM: Text Response (no negotiation needed)
+Sidebar log entry (type = "negotiation")
+────────────────────────────────────────────────────────────────────────────────
+
+{
+  "type": "negotiation",
+  "title": "LLM: Response",
+  "data": {
+    "type": "text_response",
+    "content": "I have scheduled the meeting with person_lawyer_1 at time_of_meeting_1 at location_office_1.",
+    "aliases_used": ["person_lawyer_1", "time_of_meeting_1", "location_office_1"],
+    "request_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+  }
+}
+
+
+────────────────────────────────────────────────────────────────────────────────
+STEP 3b — LLM: Info Request (negotiation needed)
+Sidebar log entry (type = "negotiation")
+────────────────────────────────────────────────────────────────────────────────
+
+{
+  "type": "negotiation",
+  "title": "LLM: Info Request",
+  "data": {
+    "type": "info_request",
+    "content": "I need to know the location of the meeting in order to create the calendar event. Can you provide that?",
+    "aliases_used": ["person_lawyer_1", "time_of_meeting_1"],
+    "request_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+  }
+}
+
+
+────────────────────────────────────────────────────────────────────────────────
+STEP 4 — Approval Required (only sent when LLM type = "info_request")
+Chat message with Allow/Deny buttons — NOT a sidebar log entry
+────────────────────────────────────────────────────────────────────────────────
+
+{
+  "type": "approval_required",
+  "requestId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "question": "I need to know the location of the meeting in order to create the calendar event. Can you provide that?"
+}
+
+
+────────────────────────────────────────────────────────────────────────────────
+STEP 4 (user response) — POST /api/negotiate/:id
+This is sent by the frontend to the backend when user clicks Allow or Deny.
+It is NOT an SSE event — it is a separate HTTP POST.
+────────────────────────────────────────────────────────────────────────────────
+
+// When user clicks Allow:
+{
+  "decision": "accept",
+  "revealed_info": {}
+}
+
+// When user clicks Deny:
+{
+  "decision": "refuse",
+  "revealed_info": {}
+}
+
+// Note: revealed_info is currently always empty — the SLM grants or refuses
+// the alias context it already holds, it does not pass new raw values here.
+
+
+────────────────────────────────────────────────────────────────────────────────
+STEP 5 — SLM: User Decision
+Sidebar log entry (type = "decision") — only when negotiation happened
+────────────────────────────────────────────────────────────────────────────────
+
+// Accept case:
+{
+  "type": "decision",
+  "title": "SLM: User Decision → ACCEPT",
+  "data": {
+    "request_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "llm_question": "I need to know the location of the meeting in order to create the calendar event. Can you provide that?",
+    "decision": "accept",
+    "revealed_info": {}
+  }
+}
+
+// Refuse case:
+{
+  "type": "decision",
+  "title": "SLM: User Decision → REFUSE",
+  "data": {
+    "request_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "llm_question": "I need to know the location of the meeting in order to create the calendar event. Can you provide that?",
+    "decision": "refuse",
+    "revealed_info": {}
+  }
+}
+
+
+────────────────────────────────────────────────────────────────────────────────
+STEP 6 — LLM: Execution Log
+Sidebar log entry (type = "execution") — always the second-to-last event
+────────────────────────────────────────────────────────────────────────────────
+
+{
+  "type": "execution",
+  "title": "LLM: Action Executed",
+  "data": {
+    "response_text": "I have scheduled the meeting with person_lawyer_1 at time_of_meeting_1 at location_office_1.",
+    "alias_map": {
+      "alias_to_value": {
+        "person_lawyer_1": "John Doe",
+        "time_of_meeting_1": "3pm tomorrow",
+        "location_office_1": "Room 204, Kings College"
+      },
+      "value_to_alias": {
+        "John Doe": "person_lawyer_1",
+        "3pm tomorrow": "time_of_meeting_1",
+        "Room 204, Kings College": "location_office_1"
+      }
+    },
+    "request_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+  }
+}
+
+
+────────────────────────────────────────────────────────────────────────────────
+STEP 7 — Agent Message (final)
+Chat message bubble — always the last event, closes the stream
+Aliases have been substituted back to real values before sending.
+────────────────────────────────────────────────────────────────────────────────
+
+{
+  "type": "agent_message",
+  "content": "I have scheduled the meeting with John Doe for 3pm tomorrow at Room 204, Kings College."
+}
+
+
+================================================================================
+COMPLETE HAPPY-PATH EVENT SEQUENCE (no negotiation)
+================================================================================
+
+1. data: {"type":"redaction","title":"SLM: Redaction Map","data":{...}}
+2. data: {"type":"redaction","title":"SLM: Sanitized Request","data":{...}}
+3. data: {"type":"negotiation","title":"LLM: Response","data":{...}}
+4. data: {"type":"execution","title":"LLM: Action Executed","data":{...}}
+5. data: {"type":"agent_message","content":"...real values restored..."}
+   [stream closes]
+
+
+================================================================================
+COMPLETE NEGOTIATION-PATH EVENT SEQUENCE (LLM asks for more info)
+================================================================================
+
+1. data: {"type":"redaction","title":"SLM: Redaction Map","data":{...}}
+2. data: {"type":"redaction","title":"SLM: Sanitized Request","data":{...}}
+3. data: {"type":"negotiation","title":"LLM: Info Request","data":{...}}
+4. data: {"type":"approval_required","requestId":"...","question":"..."}
+   [stream pauses — waiting for user]
+   POST /api/negotiate/:id  {"decision":"accept","revealed_info":{}}
+   [stream resumes]
+5. data: {"type":"decision","title":"SLM: User Decision → ACCEPT","data":{...}}
+6. data: {"type":"execution","title":"LLM: Action Executed","data":{...}}
+7. data: {"type":"agent_message","content":"...real values restored..."}
+   [stream closes]

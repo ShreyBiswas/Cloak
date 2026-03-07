@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+:root {
+  --background: 225 25% 97%;
+  --foreground: 225 30% 8%;
+  --card: 0 0% 100%;
+  --card-foreground: 225 30% 8%;
+  --primary: 230 80% 56%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 260 60% 58%;
+  --accent-foreground: 0 0% 100%;
+  --muted: 225 18% 93%;
+  --muted-foreground: 225 12% 50%;
+  --border: 225 18% 90%;
+  --input: 225 18% 88%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+  --radius: 0.75rem;
+
+  --cloak-green: 152 60% 40%;
+  --cloak-amber: 38 92% 50%;
+  --cloak-red: 0 72% 51%;
+  --cloak-blue: 230 80% 56%;
+  --cloak-purple: 260 60% 58%;
+  --cloak-user-bubble: 230 80% 56%;
+  --cloak-glow: 230 80% 56%;
+}
+
+.dark {
+  --background: 225 30% 6%;
+  --foreground: 225 15% 92%;
+  --card: 225 28% 10%;
+  --card-foreground: 225 15% 92%;
+  --primary: 230 75% 60%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 260 55% 62%;
+  --accent-foreground: 0 0% 100%;
+  --muted: 225 22% 15%;
+  --muted-foreground: 225 12% 55%;
+  --border: 225 22% 16%;
+  --input: 225 22% 18%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+}
+
+* {
+  box-sizing: border-box;
+  border-color: hsl(var(--border));
+}
+
+body {
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+code, pre, .font-mono {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.animate-slide-up {
+  animation: slide-up 0.25s ease-out forwards;
+}

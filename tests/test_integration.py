@@ -35,7 +35,12 @@ from src.sandboxing.scanner import SafetyReport
 # ---------------------------------------------------------------------------
 
 ALLOW_REPORT = SafetyReport(
-    is_safe=True, risk_level="low", issues=[], summary="Safe.", recommendation="allow"
+    is_safe=True,
+    risk_level="low",
+    issues=[],
+    summary="Safe.",
+    recommendation="allow",
+    language="python",
 )
 
 BLOCK_REPORT = SafetyReport(
@@ -44,6 +49,7 @@ BLOCK_REPORT = SafetyReport(
     issues=[{"severity": "critical", "description": "exfiltration"}],
     summary="Blocked.",
     recommendation="block",
+    language="python",
 )
 
 

@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import re
+import subprocess
+import tempfile
+from pathlib import Path
 
 from .scanner import SafetyReport, print_report, scan
 
@@ -24,16 +27,81 @@ class UnsafeCodeError(Exception):
         )
 
 
+def _normalize_values(alias_to_value: dict[str, str]) -> dict[str, str]:
+    """Strip outer quotes from pre-quoted values (legacy callers)."""
+    raw: dict[str, str] = {}
+    for alias, value in alias_to_value.items():
+        if (value.startswith('"') and value.endswith('"')) or (
+            value.startswith("'") and value.endswith("'")
+        ):
+            value = value[1:-1]
+        raw[alias] = value
+    return raw
+
+
+def _substitute_in_strings(code: str, raw_values: dict[str, str]) -> str:
+    """Replace aliases only inside string literals (regex-based)."""
+    sorted_aliases = sorted(raw_values.keys(), key=len, reverse=True)
+
+    def _replace(match: re.Match[str]) -> str:
+        s = match.group(0)
+        for alias in sorted_aliases:
+            s = s.replace(alias, raw_values[alias])
+        return s
+
+    return _STRING_RE.sub(_replace, code)
+
+
+def _run_python(code: str, raw_values: dict[str, str]) -> object:
+    """Execute Python code with two-pronged alias substitution.
+
+    1. Inject aliases as Python variables (handles bare identifiers & f-strings)
+    2. Replace aliases inside string literals only (handles embedded aliases)
+    """
+    namespace: dict[str, object] = dict(raw_values)
+    resolved = _substitute_in_strings(code, raw_values)
+    exec(resolved, namespace)  # noqa: S102
+    return namespace.get("result")
+
+
+def _substitute_bash(code: str, raw_values: dict[str, str]) -> str:
+    """Replace aliases in bash code with raw values (longest-first)."""
+    resolved = code
+    for alias in sorted(raw_values.keys(), key=len, reverse=True):
+        resolved = resolved.replace(alias, raw_values[alias])
+    return resolved
+
+
+def _run_bash(code: str) -> subprocess.CompletedProcess[str]:
+    """Write bash code to a temp file and run it, returning the CompletedProcess."""
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".sh", delete=False) as f:
+        f.write(code)
+        script_path = Path(f.name)
+
+    try:
+        return subprocess.run(  # noqa: S603
+            ["bash", str(script_path)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    finally:
+        script_path.unlink(missing_ok=True)
+
+
 def check_and_run(action_code: str, alias_to_value: dict[str, str]) -> object:
-    """Scan action_code for safety, substitute aliases, then exec it.
+    """Scan action_code for safety, substitute aliases, then execute it.
+
+    The scanner detects whether the code is Python or Bash; execution is
+    dispatched accordingly.
 
     Args:
         action_code: Code string containing aliases in place of PII literals.
         alias_to_value: Mapping of alias → real value used for substitution.
 
     Returns:
-        The value bound to the name ``result`` inside the executed code, or
-        ``None`` if the code does not define ``result``.
+        - Python: the value bound to ``result`` in the executed namespace, or ``None``.
+        - Bash: a ``subprocess.CompletedProcess`` with stdout/stderr/returncode.
 
     Raises:
         UnsafeCodeError: If the scanner recommends blocking the code.
@@ -44,35 +112,11 @@ def check_and_run(action_code: str, alias_to_value: dict[str, str]) -> object:
     if report.recommendation == "block":
         raise UnsafeCodeError(report)
 
-    # Two-pronged alias substitution (handles all usage patterns):
-    # 1. Inject aliases as Python variables — bare identifiers & f-string refs
-    #    e.g. `print(person_1)`, `open(file_1, 'r')`, `f"Dear {person_1}"`
-    # 2. Replace aliases inside string literals only (via regex) — embedded in strings
-    #    e.g. `'Contact email_1 for details'`, `'path/to/file_1'`
-    namespace: dict[str, object] = {}
-    raw_values: dict[str, str] = {}
-    for alias, value in alias_to_value.items():
-        # Strip outer quotes if pre-quoted (legacy callers)
-        if (value.startswith('"') and value.endswith('"')) or (
-            value.startswith("'") and value.endswith("'")
-        ):
-            value = value[1:-1]
-        namespace[alias] = value
-        raw_values[alias] = value
+    raw_values = _normalize_values(alias_to_value)
 
-    # Sort longest-first to avoid partial matches (e.g. person_1 inside person_10)
-    sorted_aliases = sorted(raw_values.keys(), key=len, reverse=True)
-
-    def _replace_in_string_literal(match: re.Match[str]) -> str:
-        s = match.group(0)
-        for alias in sorted_aliases:
-            s = s.replace(alias, raw_values[alias])
-        return s
-
-    resolved = _STRING_RE.sub(_replace_in_string_literal, action_code)
-
-    exec(resolved, namespace)  # noqa: S102
-    return namespace.get("result")
+    if report.language == "bash":
+        return _run_bash(_substitute_bash(action_code, raw_values))
+    return _run_python(action_code, raw_values)
 
 
 def main() -> None:
