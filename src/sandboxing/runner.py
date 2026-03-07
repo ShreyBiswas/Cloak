@@ -1,9 +1,12 @@
 """Provide functionality to run code after checking for safety."""
 
 from __future__ import annotations
+
+import subprocess
+import tempfile
 from pathlib import Path
-import sys
-from .scanner import SafetyReport, print_report, scan, build_parser
+
+from .scanner import SafetyReport, print_report, scan
 
 
 class UnsafeCodeError(Exception):
@@ -18,16 +21,51 @@ class UnsafeCodeError(Exception):
         )
 
 
+def _substitute(code: str, alias_to_value: dict[str, str]) -> str:
+    """Replace aliases with real values, longest alias first to avoid partial matches."""
+    resolved = code
+    for alias, value in sorted(alias_to_value.items(), key=lambda kv: len(kv[0]), reverse=True):
+        resolved = resolved.replace(alias, value)
+    return resolved
+
+
+def _run_python(code: str) -> object:
+    """Execute Python code in an isolated namespace and return ``result`` if set."""
+    namespace: dict[str, object] = {}
+    exec(code, namespace)  # noqa: S102
+    return namespace.get("result")
+
+
+def _run_bash(code: str) -> subprocess.CompletedProcess[str]:
+    """Write bash code to a temp file and run it, returning the CompletedProcess."""
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".sh", delete=False) as f:
+        f.write(code)
+        script_path = Path(f.name)
+
+    try:
+        return subprocess.run(  # noqa: S603
+            ["bash", str(script_path)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    finally:
+        script_path.unlink(missing_ok=True)
+
+
 def check_and_run(action_code: str, alias_to_value: dict[str, str]) -> object:
-    """Scan action_code for safety, substitute aliases, then exec it.
+    """Scan action_code for safety, substitute aliases, then execute it.
+
+    The scanner detects whether the code is Python or Bash; execution is
+    dispatched accordingly.
 
     Args:
         action_code: Code string containing aliases in place of PII literals.
         alias_to_value: Mapping of alias → real value used for substitution.
 
     Returns:
-        The value bound to the name ``result`` inside the executed code, or
-        ``None`` if the code does not define ``result``.
+        - Python: the value bound to ``result`` in the executed namespace, or ``None``.
+        - Bash: a ``subprocess.CompletedProcess`` with stdout/stderr/returncode.
 
     Raises:
         UnsafeCodeError: If the scanner recommends blocking the code.
@@ -38,28 +76,25 @@ def check_and_run(action_code: str, alias_to_value: dict[str, str]) -> object:
     if report.recommendation == "block":
         raise UnsafeCodeError(report)
 
-    # Substitute aliases with real values.  Longer aliases are replaced first
-    # to avoid partial matches (e.g. person_1 inside person_10).
-    resolved = action_code
-    for alias, value in sorted(alias_to_value.items(), key=lambda kv: len(kv[0]), reverse=True):
-        resolved = resolved.replace(alias, value)
-    print(resolved)
+    resolved = _substitute(action_code, alias_to_value)
 
-    namespace: dict[str, object] = {}
-    exec(resolved, namespace)  # noqa: S102
-    return namespace.get("result")
+    if report.language == "bash":
+        return _run_bash(resolved)
+    return _run_python(resolved)
 
 
 def main() -> None:
-    res = check_and_run(f"""
+    res = check_and_run(
+        """
 with open('contacts_file_1', 'r') as f:
   contacts = f.readlines()
 for l in contacts:
     print(name_friend_1 in l)
-""", {"contacts_file_1": "contacts.txt", "name_friend_1": "\"John Smith\""})
+""",
+        {"contacts_file_1": "contacts.txt", "name_friend_1": '"John Smith"'},
+    )
     print(res)
 
 
 if __name__ == "__main__":
     main()
-
