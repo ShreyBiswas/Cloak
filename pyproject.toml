@@ -1,0 +1,23 @@
+[project]
+name = "cloak"
+version = "0.1.0"
+description = "PII-shielding proxy for LLM agents"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "google-genai>=1.66.0",
+    "pydantic>=2.12.5",
+    "python-dotenv>=1.2.2",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.15.5",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]

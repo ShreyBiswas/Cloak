@@ -20,7 +20,6 @@ Python (`src/`), TypeScript (`demo/`), Claude Code SDK (remote LLM), Fireworks (
 ## Tooling
 
 - `uv` for packages (never pip directly), `ruff` for lint/format, `ty` for type checking
-- Always `export PATH="$HOME/.local/bin:$PATH"` before using `uv`
 
 ## Key Rules
 
@@ -31,6 +30,6 @@ Python (`src/`), TypeScript (`demo/`), Claude Code SDK (remote LLM), Fireworks (
 
 ## Git Workflow
 
-- Branch structure: `main` → `shrey` → `shrey/feature-name`
+- Branch structure: `main` → `parth` → `parth/feature-name`
 - Use `/new-task` and `/finish-task` skills for worktree lifecycle
-- Merge feature branches back to `shrey` autonomously; **always confirm before merging into `main`**
+- Merge feature branches back to `parth` autonomously; **always confirm before merging into `main`**
