@@ -7,18 +7,27 @@ TOOLS = [
         "name": "respond",
         "description": (
             "Use this when you have enough information to provide a final response. "
-            "Include a response_text and optionally an action_script."
+            "Put ALL prose, instructions, and explanations in response_text. "
+            "Only use action_script if you are providing runnable code (Python, bash, etc.)."
         ),
         "input_schema": {
             "type": "object",
             "properties": {
                 "response_text": {
                     "type": "string",
-                    "description": "Your response to the user's request, using aliases.",
+                    "description": (
+                        "Your full response to the user, using aliases. Include all prose, "
+                        "explanations, step-by-step instructions, email drafts, and any "
+                        "non-code content here."
+                    ),
                 },
                 "action_script": {
                     "type": ["string", "null"],
-                    "description": "Optional script to execute the action, using aliases.",
+                    "description": (
+                        "Runnable code ONLY (Python, bash, etc.). Do NOT put prose, "
+                        "comments-only text, email drafts, or pseudo-steps here. "
+                        "Leave null if no executable code is needed."
+                    ),
                 },
             },
             "required": ["response_text"],

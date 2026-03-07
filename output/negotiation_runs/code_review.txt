@@ -1,0 +1,278 @@
+=== Cloak Negotiation Output: code_review ===
+Request ID: 6453f6ab-9161-4f0f-90e4-114672f57097
+
+--- Response Text ---
+I'll create a Python script that checks if person_developer_1 has any open pull requests in the repo_name_1 repository. This script uses the GitHub API to fetch and check for open PRs.
+
+The script will:
+1. Use the GitHub API to get all open pull requests for the repository
+2. Check if any of them are authored by person_developer_1
+3. Display the results
+
+You'll need to install the `requests` library if you haven't already (`pip install requests`). You may also want to set up a GitHub personal access token for higher rate limits, though it's not required for public repositories.
+
+--- Action Script ---
+import requests
+import json
+
+def check_open_prs(username, repo_name, github_token=None):
+    """
+    Check if a user has any open PRs in a specific repository
+    
+    Args:
+        username (str): GitHub username to check
+        repo_name (str): Repository name in format "owner/repo"
+        github_token (str, optional): GitHub personal access token for authentication
+    
+    Returns:
+        dict: Results containing PR count and list of open PRs
+    """
+    
+    # GitHub API endpoint for pull requests
+    api_url = f"https://api.github.com/repos/{repo_name}/pulls"
+    
+    # Set up headers
+    headers = {
+        "Accept": "application/vnd.github.v3+json",
+        "User-Agent": "PR-Checker-Script"
+    }
+    
+    # Add authorization header if token is provided
+    if github_token:
+        headers["Authorization"] = f"token {github_token}"
+    
+    # Parameters for the API call
+    params = {
+        "state": "open",
+        "per_page": 100  # Get up to 100 PRs per page
+    }
+    
+    try:
+        all_prs = []
+        page = 1
+        
+        while True:
+            params["page"] = page
+            response = requests.get(api_url, headers=headers, params=params)
+            
+            if response.status_code != 200:
+                print(f"Error: {response.status_code} - {response.text}")
+                return None
+            
+            prs = response.json()
+            
+            # If no PRs returned, we've reached the end
+            if not prs:
+                break
+                
+            all_prs.extend(prs)
+            page += 1
+        
+        # Filter PRs by the specified user
+        user_prs = [pr for pr in all_prs if pr["user"]["login"] == username]
+        
+        # Prepare results
+        results = {
+            "username": username,
+            "repository": repo_name,
+            "total_open_prs": len(all_prs),
+            "user_open_prs_count": len(user_prs),
+            "user_open_prs": []
+        }
+        
+        # Add details for each PR by the user
+        for pr in user_prs:
+            pr_info = {
+                "number": pr["number"],
+                "title": pr["title"],
+                "url": pr["html_url"],
+                "created_at": pr["created_at"],
+                "updated_at": pr["updated_at"]
+            }
+            results["user_open_prs"].append(pr_info)
+        
+        return results
+        
+    except requests.RequestException as e:
+        print(f"Request error: {e}")
+        return None
+    except Exception as e:
+        print(f"Unexpected error: {e}")
+        return None
+
+def main():
+    # Configuration
+    username = "person_developer_1"
+    repository = "repo_name_1"  # Format should be "owner/repository"
+    github_token = None  # Set this to your GitHub token if you have one
+    
+    print(f"Checking for open PRs by {username} in {repository}...")
+    print("-" * 60)
+    
+    # Check for open PRs
+    results = check_open_prs(username, repository, github_token)
+    
+    if results is None:
+        print("Failed to retrieve PR information.")
+        return
+    
+    # Display results
+    print(f"Repository: {results['repository']}")
+    print(f"Total open PRs in repository: {results['total_open_prs']}")
+    print(f"Open PRs by {results['username']}: {results['user_open_prs_count']}")
+    
+    if results['user_open_prs_count'] > 0:
+        print(f"\nOpen PRs by {username}:")
+        print("-" * 40)
+        for pr in results['user_open_prs']:
+            print(f"PR #{pr['number']}: {pr['title']}")
+            print(f"  URL: {pr['url']}")
+            print(f"  Created: {pr['created_at']}")
+            print(f"  Updated: {pr['updated_at']}")
+            print()
+    else:
+        print(f"\n{username} has no open pull requests in {repository}.")
+
+if __name__ == "__main__":
+    main()
+
+--- Unredacted Response ---
+I'll create a Python script that checks if Alex Rivera has any open pull requests in the internal-api repository. This script uses the GitHub API to fetch and check for open PRs.
+
+The script will:
+1. Use the GitHub API to get all open pull requests for the repository
+2. Check if any of them are authored by Alex Rivera
+3. Display the results
+
+You'll need to install the `requests` library if you haven't already (`pip install requests`). You may also want to set up a GitHub personal access token for higher rate limits, though it's not required for public repositories.
+
+--- Unredacted Action Script ---
+import requests
+import json
+
+def check_open_prs(username, repo_name, github_token=None):
+    """
+    Check if a user has any open PRs in a specific repository
+    
+    Args:
+        username (str): GitHub username to check
+        repo_name (str): Repository name in format "owner/repo"
+        github_token (str, optional): GitHub personal access token for authentication
+    
+    Returns:
+        dict: Results containing PR count and list of open PRs
+    """
+    
+    # GitHub API endpoint for pull requests
+    api_url = f"https://api.github.com/repos/{repo_name}/pulls"
+    
+    # Set up headers
+    headers = {
+        "Accept": "application/vnd.github.v3+json",
+        "User-Agent": "PR-Checker-Script"
+    }
+    
+    # Add authorization header if token is provided
+    if github_token:
+        headers["Authorization"] = f"token {github_token}"
+    
+    # Parameters for the API call
+    params = {
+        "state": "open",
+        "per_page": 100  # Get up to 100 PRs per page
+    }
+    
+    try:
+        all_prs = []
+        page = 1
+        
+        while True:
+            params["page"] = page
+            response = requests.get(api_url, headers=headers, params=params)
+            
+            if response.status_code != 200:
+                print(f"Error: {response.status_code} - {response.text}")
+                return None
+            
+            prs = response.json()
+            
+            # If no PRs returned, we've reached the end
+            if not prs:
+                break
+                
+            all_prs.extend(prs)
+            page += 1
+        
+        # Filter PRs by the specified user
+        user_prs = [pr for pr in all_prs if pr["user"]["login"] == username]
+        
+        # Prepare results
+        results = {
+            "username": username,
+            "repository": repo_name,
+            "total_open_prs": len(all_prs),
+            "user_open_prs_count": len(user_prs),
+            "user_open_prs": []
+        }
+        
+        # Add details for each PR by the user
+        for pr in user_prs:
+            pr_info = {
+                "number": pr["number"],
+                "title": pr["title"],
+                "url": pr["html_url"],
+                "created_at": pr["created_at"],
+                "updated_at": pr["updated_at"]
+            }
+            results["user_open_prs"].append(pr_info)
+        
+        return results
+        
+    except requests.RequestException as e:
+        print(f"Request error: {e}")
+        return None
+    except Exception as e:
+        print(f"Unexpected error: {e}")
+        return None
+
+def main():
+    # Configuration
+    username = "Alex Rivera"
+    repository = "internal-api"  # Format should be "owner/repository"
+    github_token = None  # Set this to your GitHub token if you have one
+    
+    print(f"Checking for open PRs by {username} in {repository}...")
+    print("-" * 60)
+    
+    # Check for open PRs
+    results = check_open_prs(username, repository, github_token)
+    
+    if results is None:
+        print("Failed to retrieve PR information.")
+        return
+    
+    # Display results
+    print(f"Repository: {results['repository']}")
+    print(f"Total open PRs in repository: {results['total_open_prs']}")
+    print(f"Open PRs by {results['username']}: {results['user_open_prs_count']}")
+    
+    if results['user_open_prs_count'] > 0:
+        print(f"\nOpen PRs by {username}:")
+        print("-" * 40)
+        for pr in results['user_open_prs']:
+            print(f"PR #{pr['number']}: {pr['title']}")
+            print(f"  URL: {pr['url']}")
+            print(f"  Created: {pr['created_at']}")
+            print(f"  Updated: {pr['updated_at']}")
+            print()
+    else:
+        print(f"\n{username} has no open pull requests in {repository}.")
+
+if __name__ == "__main__":
+    main()
+
+--- Alias Map ---
+{
+  "person_developer_1": "Alex Rivera",
+  "repo_name_1": "internal-api"
+}

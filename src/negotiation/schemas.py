@@ -37,6 +37,7 @@ class ExecutionPayload(BaseModel):
     action_script: str | None = None
     alias_map: AliasMap
     request_id: str
+    negotiation_log: list[dict] = Field(default_factory=list)
 
 
 # --- Negotiation-internal schemas ---

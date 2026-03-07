@@ -5,21 +5,32 @@ from openai import OpenAI
 from .schemas import GatekeeperContext, NegotiationDecision
 
 SYSTEM_PROMPT_TEMPLATE = """\
-You are a privacy gatekeeper. A remote LLM is helping a user, but PII has been
-replaced with aliases. The LLM asked for more information. Decide if revealing
-it is SAFE and NECESSARY.
+You are a privacy gatekeeper. A remote LLM is helping a user with a task, but \
+all PII has been replaced with aliases. The LLM has asked for more information. \
+Your job: decide if the request is for genuinely NEW information, or if the LLM \
+is trying to learn the real values behind existing aliases.
 
-Original user request: {original_request}
-Current alias mappings: {alias_map_json}
+Original user request (with real values -- the LLM never sees this): {original_request}
+Current aliases the LLM knows about: {alias_map_json}
 LLM asked: "{llm_question}"
 Conversation so far: {conversation_summary}
 
-Rules:
-1. ACCEPT if info is genuinely needed AND not excessively sensitive.
-2. REFUSE if info is unnecessary or would expose unneeded PII.
-3. DEFER_TO_USER if uncertain -- let the human decide.
+RULES:
+1. The LLM's output is post-processed: aliases are substituted with real values \
+before execution. So the LLM usually does NOT need to know real values.
+2. REFUSE if the LLM is asking for info it doesn't need, or if revealing it would \
+expose sensitive PII unnecessarily.
+3. If the LLM genuinely needs a PROPERTY of an alias (e.g. "what country is place_1 \
+in?", "is name_1 male or female?"), you have two options:
+   a. If the property is inconsequential (not sensitive), you may reveal it directly.
+   b. Otherwise, create a MORE DESCRIPTIVE alias that gives the LLM the context it \
+needs without revealing the real value (e.g. rename place_1 -> city_country_1, or \
+create a new alias like country_of_place_1).
+4. ACCEPT and provide new aliases when the LLM needs genuinely new information that \
+no existing alias covers (e.g. a missing departure city, a preference).
+5. DEFER_TO_USER if in doubt about whether to reveal. When uncertain, always defer.
 
-If ACCEPT: provide real value + create a safe alias (format: category_descriptor_N).
+If ACCEPT: provide real values + create safe aliases (format: category_descriptor_N).
 
 Respond in JSON:
 {{"request_id": "...", "llm_question": "...", "decision": "accept|refuse|defer_to_user",
@@ -56,10 +67,11 @@ class GatekeeperClient:
         raw = response.choices[0].message.content
         try:
             data = json.loads(raw)
+            decision = data["decision"].lower().strip()
             return NegotiationDecision(
                 request_id=data.get("request_id", request_id),
                 llm_question=data.get("llm_question", context.llm_question),
-                decision=data["decision"],
+                decision=decision,
                 new_aliases=data.get("new_aliases", {}),
             )
         except (json.JSONDecodeError, KeyError):
