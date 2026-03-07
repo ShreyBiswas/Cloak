@@ -1,0 +1,75 @@
+=== Cloak Negotiation Output: medical_appointment ===
+Request ID: 8995f250-6e1c-4312-a2af-09a234658df0
+
+--- Response Text ---
+I can help you with instructions to reschedule person_patient_1's appointment with person_doctor_1. Here's what you should do:
+
+**Call phone_clinic_1** and follow these steps:
+
+1. **Identify yourself**: When they answer, say "Hello, I'm calling to reschedule an appointment."
+
+2. **Provide patient information**: Give them person_patient_1's name and any other identifying information they may need (date of birth, patient ID, etc.).
+
+3. **Specify the current appointment**: Mention that this is for an appointment with person_doctor_1.
+
+4. **Request new timeframe**: Ask to reschedule the appointment to next week.
+
+5. **Be flexible**: Ask what times are available next week with person_doctor_1 and choose a time that works for person_patient_1's schedule.
+
+6. **Confirm details**: Make sure to get confirmation of:
+   - New appointment date and time
+   - Doctor (person_doctor_1)
+   - Patient name (person_patient_1)
+   - Any preparation needed for the appointment
+
+7. **Get confirmation number**: Ask if they provide a confirmation number or reference for the rescheduled appointment.
+
+**Important reminders**:
+- Have person_patient_1's information ready before calling
+- Call during the clinic's business hours
+- If you need to cancel rather than reschedule, let them know immediately
+
+The clinic staff will be able to see person_patient_1's current appointment and help you find a suitable time next week with person_doctor_1.
+
+--- Action Script ---
+None
+
+--- Unredacted Response ---
+I can help you with instructions to reschedule Emma Wilson's appointment with Dr. Patel. Here's what you should do:
+
+**Call 555-0123** and follow these steps:
+
+1. **Identify yourself**: When they answer, say "Hello, I'm calling to reschedule an appointment."
+
+2. **Provide patient information**: Give them Emma Wilson's name and any other identifying information they may need (date of birth, patient ID, etc.).
+
+3. **Specify the current appointment**: Mention that this is for an appointment with Dr. Patel.
+
+4. **Request new timeframe**: Ask to reschedule the appointment to next week.
+
+5. **Be flexible**: Ask what times are available next week with Dr. Patel and choose a time that works for Emma Wilson's schedule.
+
+6. **Confirm details**: Make sure to get confirmation of:
+   - New appointment date and time
+   - Doctor (Dr. Patel)
+   - Patient name (Emma Wilson)
+   - Any preparation needed for the appointment
+
+7. **Get confirmation number**: Ask if they provide a confirmation number or reference for the rescheduled appointment.
+
+**Important reminders**:
+- Have Emma Wilson's information ready before calling
+- Call during the clinic's business hours
+- If you need to cancel rather than reschedule, let them know immediately
+
+The clinic staff will be able to see Emma Wilson's current appointment and help you find a suitable time next week with Dr. Patel.
+
+--- Unredacted Action Script ---
+None
+
+--- Alias Map ---
+{
+  "person_patient_1": "Emma Wilson",
+  "person_doctor_1": "Dr. Patel",
+  "phone_clinic_1": "555-0123"
+}

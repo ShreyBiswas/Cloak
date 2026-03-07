@@ -1,0 +1,57 @@
+=== Cloak Negotiation Output: interactive ===
+Request ID: d66abbf5-9564-4f59-954f-576609706ac7
+
+--- Response Text ---
+I'll help you draft an email to reschedule your appointment. Here's a professional email you can send to sometime next weekperson_doctor_1:
+
+**To:** email_doctor_1
+**Subject:** Request to Reschedule Appointment on date_appointment_1th
+
+Dear sometime next weekperson_doctor_1,
+
+I hope this email finds you well. I am writing to request a schedule change for my upcoming appointment currently scheduled for date_appointment_1th.
+
+Due to a scheduling conflict, I would like to reschedule this appointment to March 19th if possible. I am flexible with the time and can accommodate your available slots on that date.
+
+Please let me know if March 19th works with your schedule, or if you have alternative dates that would be suitable. I apologize for any inconvenience this may cause and appreciate your understanding.
+
+Thank you for your time and assistance. I look forward to hearing from you soon.
+
+Best regards,
+[Your name]
+
+Feel free to modify this email as needed before sending it to email_doctor_1.
+
+--- Action Script ---
+None
+
+--- Unredacted Response ---
+I'll help you draft an email to reschedule your appointment. Here's a professional email you can send to John Smith:
+
+**To:** jsmith_hospital.org
+**Subject:** Request to Reschedule Appointment on March 15th
+
+Dear John Smith,
+
+I hope this email finds you well. I am writing to request a schedule change for my upcoming appointment currently scheduled for March 15th.
+
+Due to a scheduling conflict, I would like to reschedule this appointment to March 19th if possible. I am flexible with the time and can accommodate your available slots on that date.
+
+Please let me know if March 19th works with your schedule, or if you have alternative dates that would be suitable. I apologize for any inconvenience this may cause and appreciate your understanding.
+
+Thank you for your time and assistance. I look forward to hearing from you soon.
+
+Best regards,
+[Your name]
+
+Feel free to modify this email as needed before sending it to jsmith_hospital.org.
+
+--- Unredacted Action Script ---
+None
+
+--- Alias Map ---
+{
+  "sometime next weekperson_doctor_1": "John Smith",
+  "email_doctor_1": "jsmith_hospital.org",
+  "date_appointment_1": "March 15"
+}

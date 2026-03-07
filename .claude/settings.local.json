@@ -1,0 +1,54 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:publicsuffix.org)",
+      "Bash(git fetch:*)"
+    ],
+    "deny": [
+      "mcp__claude-in-chrome__*",
+      "mcp__claude_ai_Gmail__*",
+      "mcp__claude_ai_Google_Calendar__*",
+      "mcp__claude_ai_Google_Tasks_Composio__*"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c \"\nimport sys, json, subprocess, os\nd = json.load(sys.stdin)\nfp = d.get('tool_input', {}).get('file_path', '')\nif fp.endswith('.py') and os.path.exists(fp):\n    root = '/home/shrey/ComputingProjects/VarsityHack'\n    ruff = root + '/.venv/bin/ruff'\n    subprocess.run([ruff, 'format', fp], capture_output=True)\n    subprocess.run([ruff, 'check', '--fix', '--silent', fp], capture_output=True)\n\""
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -Command \"Add-Type -AssemblyName System.Windows.Forms; $n = New-Object System.Windows.Forms.NotifyIcon; $n.Icon = [System.Drawing.SystemIcons]::Information; $n.Visible = $true; $n.ShowBalloonTip(8000, 'Claude Code', 'Needs your input', 1); Start-Sleep -Milliseconds 500\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -Command \"Add-Type -AssemblyName System.Windows.Forms; $n = New-Object System.Windows.Forms.NotifyIcon; $n.Icon = [System.Drawing.SystemIcons]::Information; $n.Visible = $true; $n.ShowBalloonTip(8000, 'Claude Code', 'Done — your turn', 1); Start-Sleep -Milliseconds 500\""
+          }
+        ]
+      }
+    ]
+  },
+  "outputStyle": "default",
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true
+  }
+}

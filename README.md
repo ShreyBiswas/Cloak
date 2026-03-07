@@ -54,7 +54,7 @@ Currently powerful LLM agents can autonomously take actions on behalf of the use
 
 TypeScript for the demo UI, Python for all else. Communicate via files (e.g store experiment to file, then run UI on that).
 
-Claude Code SDK for the remote LLM, Fireworks for the local SLM.
+Claude Code SDK for the remote LLM, HuggingFace Inference API for the local SLM.
 
 ### Schemas:
 
