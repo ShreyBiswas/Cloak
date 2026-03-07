@@ -5,8 +5,11 @@ description = "PII-shielding proxy for LLM agents"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=0.40",
     "google-genai>=1.66.0",
-    "pydantic>=2.12.5",
+    "openai>=1.50",
+    "pydantic>=2.0",
+    "pydantic-settings>=2.0",
     "python-dotenv>=1.2.2",
 ]
 
