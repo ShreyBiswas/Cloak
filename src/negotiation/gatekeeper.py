@@ -51,12 +51,16 @@ is not in the original request, you MUST use defer_to_user.
 
 If ACCEPT: provide real values extracted from the original request + create safe \
 aliases (format: category_descriptor_N).
+If the LLM is asking a YES/NO or factual PROPERTY question (e.g. "do these rhyme?", \
+"is this male or female?", "what currency?"), use "direct_answer" to give the answer \
+as a short text string. This is for facts that are NOT new alias values — just answers. \
+You can combine direct_answer with new_aliases if appropriate.
 
 Always include a "reasoning" field explaining WHY you chose your decision.
 
 Respond in JSON:
 {{"request_id": "...", "llm_question": "...", "decision": "accept|refuse|defer_to_user",
- "reasoning": "...", "new_aliases": {{"alias": "real_value"}}}}"""
+ "reasoning": "...", "new_aliases": {{"alias": "real_value"}}, "direct_answer": "...or null"}}"""
 
 
 class GatekeeperClient:
@@ -90,17 +94,32 @@ class GatekeeperClient:
             decision = data["decision"].lower().strip()
             raw_aliases: dict[str, str] = data.get("new_aliases", {})
             existing_aliases = set(context.alias_map.alias_to_value.keys())
-            valid_aliases = {
-                alias: value
-                for alias, value in raw_aliases.items()
-                if value != alias and value not in existing_aliases
-            }
+            existing_values = list(context.alias_map.alias_to_value.values())
+            valid_aliases = {}
+            for alias, value in raw_aliases.items():
+                if value == alias or value in existing_aliases:
+                    continue
+                # Validate: value must be derivable from an existing real value
+                # (substring match), not hallucinated from the prompt text
+                value_lower = value.lower()
+                is_derivable = any(value_lower in real.lower() for real in existing_values)
+                if not is_derivable:
+                    continue
+                valid_aliases[alias] = value
+
+            direct_answer = data.get("direct_answer")
+            if isinstance(direct_answer, str):
+                direct_answer = direct_answer.strip() or None
+            else:
+                direct_answer = None
+
             return NegotiationDecision(
                 request_id=data.get("request_id", request_id),
                 llm_question=data.get("llm_question", context.llm_question),
                 decision=decision,
                 reasoning=data.get("reasoning", ""),
                 new_aliases=valid_aliases,
+                direct_answer=direct_answer,
             )
         except (json.JSONDecodeError, KeyError):
             # Malformed response: safest default is defer_to_user

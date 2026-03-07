@@ -172,11 +172,18 @@ def run_negotiation(
             _log(verbose, f"    response_text: {result.response_text[:120]}...")
             if result.action_script:
                 _log(verbose, f"    action_script: ({len(result.action_script)} chars)")
-            _emit(on_event, "negotiation", {
-                "title": "LLM: Final Response",
-                "data": {"round": round_num + 1, "type": "respond",
-                         "response_text": result.response_text},
-            })
+            _emit(
+                on_event,
+                "negotiation",
+                {
+                    "title": "LLM: Final Response",
+                    "data": {
+                        "round": round_num + 1,
+                        "type": "respond",
+                        "response_text": result.response_text,
+                    },
+                },
+            )
             return ExecutionPayload(
                 response_text=result.response_text,
                 action_script=result.action_script,
@@ -189,11 +196,19 @@ def run_negotiation(
         _log(verbose, f"  [Round {round_num + 1}] LLM called ask_for_info:")
         _log(verbose, f"    question: {result.question}")
         _log(verbose, f"    reasoning: {result.reasoning}")
-        _emit(on_event, "negotiation", {
-            "title": "LLM: Info Request",
-            "data": {"round": round_num + 1, "type": "ask_for_info",
-                     "question": result.question, "reasoning": result.reasoning},
-        })
+        _emit(
+            on_event,
+            "negotiation",
+            {
+                "title": "LLM: Info Request",
+                "data": {
+                    "round": round_num + 1,
+                    "type": "ask_for_info",
+                    "question": result.question,
+                    "reasoning": result.reasoning,
+                },
+            },
+        )
 
         # Find the tool_use_id from the raw response
         tool_use_id = None
@@ -212,12 +227,19 @@ def run_negotiation(
         )
         decision = gatekeeper.evaluate(context, request_id)
         _log(verbose, f"  [Gatekeeper] Decision: {decision.decision}")
-        _emit(on_event, "decision", {
-            "title": f"Gatekeeper: {decision.decision.upper()}",
-            "data": {"round": round_num + 1, "decision": decision.decision,
-                     "llm_question": result.question,
-                     "new_aliases": list(decision.new_aliases.keys())},
-        })
+        _emit(
+            on_event,
+            "decision",
+            {
+                "title": f"Gatekeeper: {decision.decision.upper()}",
+                "data": {
+                    "round": round_num + 1,
+                    "decision": decision.decision,
+                    "llm_question": result.question,
+                    "new_aliases": list(decision.new_aliases.keys()),
+                },
+            },
+        )
         if decision.reasoning:
             _log(verbose, f"  [Gatekeeper] Reasoning: {decision.reasoning}")
 
@@ -226,8 +248,21 @@ def run_negotiation(
             for alias, real_value in decision.new_aliases.items():
                 alias_map.add_mapping(alias, real_value)
                 _log(verbose, f"    New alias: {alias} -> (real value stored locally)")
-            alias_names = ", ".join(decision.new_aliases.keys())
-            tool_result_text = f"The information you requested is available as: {alias_names}"
+
+            parts = []
+            if decision.new_aliases:
+                alias_names = ", ".join(decision.new_aliases.keys())
+                parts.append(f"The information you requested is available as: {alias_names}")
+            if decision.direct_answer:
+                parts.append(decision.direct_answer)
+            tool_result_text = (
+                "\n".join(parts)
+                if parts
+                else (
+                    "Accepted, but no new information to provide. "
+                    "Try a code-based approach using the alias variables."
+                )
+            )
 
         elif decision.decision == "refuse":
             _log(verbose, "    Info request refused.")
