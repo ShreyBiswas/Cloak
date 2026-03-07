@@ -1,12 +1,15 @@
 """
 Integration tests for the full redaction pipeline via the HF API.
-These tests call the live model — run with: uv run pytest tests/redaction/test_detect_integration.py -v
+These tests call the live model — run with: uv run pytest tests/redaction/test_detect_integration.py -v -m slow
 """
+
 import pytest
 
 from src.redaction.aliases import build_alias_map
 from src.redaction.detect import detect_pii
 from src.redaction.redact import build_redacted_request
+
+pytestmark = pytest.mark.slow
 
 
 def redact(prompt: str) -> str:
