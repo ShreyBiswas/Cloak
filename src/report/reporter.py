@@ -78,7 +78,7 @@ Concrete steps the system or user should take to reduce future exposure.
 # ---------------------------------------------------------------------------
 
 
-def generate_report() -> str:
+def generate_report(*args) -> str:
     """Read conversation logs and return a Gemini 2.5 Pro privacy audit report.
 
     Returns:

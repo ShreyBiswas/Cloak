@@ -1,310 +1,185 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useState, useCallback } from 'react';
+import { motion } from 'framer-motion';
+import { Shield, Sparkles, ArrowLeft, RefreshCw, AlertTriangle, FileSearch } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
 import Link from 'next/link';
-import { Shield, ShieldOff, ArrowLeft, AlertTriangle, CheckCircle } from 'lucide-react';
-import { PipelineData, PIIDetected } from '../../types/chat';
 
-interface LeakEntry {
-  alias: string;
-  trueValue: string;
-  context: Record<string, string>;
-  leakedVia: string[];
-}
+type State =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'success'; markdown: string; generatedAt: Date }
+  | { status: 'error'; message: string };
 
-function analyzeLeaks(dataMap: Record<string, PipelineData>): {
-  allPii: PIIDetected[];
-  leaks: LeakEntry[];
-  totalExchanges: number;
-  totalRounds: number;
-} {
-  const allPii: PIIDetected[] = [];
-  const leakMap = new Map<string, LeakEntry>();
-  let totalExchanges = 0;
-  let totalRounds = 0;
+export default function PiiReportPage() {
+  const [state, setState] = useState<State>({ status: 'idle' });
 
-  for (const [, data] of Object.entries(dataMap)) {
-    totalExchanges++;
-    if (!data.redaction) continue;
-
-    for (const pii of data.redaction.piiDetected) {
-      // Deduplicate
-      if (!allPii.some((p) => p.trueValue === pii.trueValue && p.alias === pii.alias)) {
-        allPii.push(pii);
+  const generate = useCallback(async () => {
+    setState({ status: 'loading' });
+    try {
+      const res = await fetch('/api/pii-report', { cache: 'no-store' });
+      const data = await res.json();
+      if (!res.ok) {
+        setState({ status: 'error', message: data.error ?? 'Unknown error.' });
+        return;
       }
-    }
-
-    const aliasToValue = data.redaction.aliasToValue;
-
-    // Check negotiation rounds for leaked real values
-    for (const round of data.negotiationRounds) {
-      totalRounds++;
-      for (const [alias, realValue] of Object.entries(aliasToValue)) {
-        const sources: string[] = [];
-
-        // Check if gatekeeper leaked the real value in tool result
-        if (round.toolResult && round.toolResult.includes(realValue)) {
-          sources.push(`Round ${round.round}: gatekeeper tool result`);
-        }
-        // Check if gatekeeper reasoning leaked it
-        if (round.gatekeeperReasoning && round.gatekeeperReasoning.includes(realValue)) {
-          sources.push(`Round ${round.round}: gatekeeper reasoning`);
-        }
-
-        if (sources.length > 0) {
-          const existing = leakMap.get(alias);
-          if (existing) {
-            existing.leakedVia.push(...sources);
-          } else {
-            const piiEntry = allPii.find((p) => p.alias === alias);
-            leakMap.set(alias, {
-              alias,
-              trueValue: realValue,
-              context: piiEntry?.context ?? {},
-              leakedVia: sources,
-            });
-          }
-        }
-      }
-    }
-
-    // Check execution data for leaks
-    if (data.execution) {
-      for (const [alias, realValue] of Object.entries(aliasToValue)) {
-        const sources: string[] = [];
-        if (data.execution.output && data.execution.output.includes(realValue)) {
-          sources.push('Code execution output');
-        }
-        if (sources.length > 0) {
-          const existing = leakMap.get(alias);
-          if (existing) {
-            existing.leakedVia.push(...sources);
-          } else {
-            const piiEntry = allPii.find((p) => p.alias === alias);
-            leakMap.set(alias, {
-              alias,
-              trueValue: realValue,
-              context: piiEntry?.context ?? {},
-              leakedVia: sources,
-            });
-          }
-        }
-      }
-    }
-  }
-
-  return {
-    allPii,
-    leaks: Array.from(leakMap.values()),
-    totalExchanges,
-    totalRounds,
-  };
-}
-
-export default function PIIReportPage() {
-  const [dataMap, setDataMap] = useState<Record<string, PipelineData> | null>(null);
-
-  useEffect(() => {
-    const raw = localStorage.getItem('cloak_pipeline_data');
-    if (raw) {
-      try { setDataMap(JSON.parse(raw)); } catch { /* ignore */ }
+      setState({ status: 'success', markdown: data.markdown, generatedAt: new Date() });
+    } catch {
+      setState({ status: 'error', message: 'Could not reach the API. Is the backend running?' });
     }
   }, []);
 
-  if (!dataMap || Object.keys(dataMap).length === 0) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-4"
-        style={{ background: 'hsl(var(--background))' }}>
-        <ShieldOff size={48} style={{ color: 'hsl(var(--muted-foreground))' }} />
-        <p className="text-lg font-medium" style={{ color: 'hsl(var(--foreground))' }}>No session data</p>
-        <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>
-          Send some messages in the chat first, then come back here.
-        </p>
-        <Link href="/" className="text-sm font-medium px-4 py-2 rounded-lg transition-all"
-          style={{ background: 'hsl(var(--primary))', color: 'white' }}>
-          Back to Chat
-        </Link>
-      </div>
-    );
-  }
-
-  const { allPii, leaks, totalExchanges, totalRounds } = analyzeLeaks(dataMap);
-  const hasLeaks = leaks.length > 0;
+  useEffect(() => { generate(); }, [generate]);
 
   return (
-    <div className="min-h-screen" style={{ background: 'hsl(var(--background))' }}>
-      {/* Header */}
-      <header className="h-16 flex items-center justify-between px-5 relative"
-        style={{ borderBottom: '1px solid hsl(var(--border))', background: 'hsl(var(--card) / 0.8)', backdropFilter: 'blur(20px)' }}>
+    <div className="h-screen flex flex-col overflow-hidden" style={{ background: 'hsl(var(--background))' }}>
+
+      {/* Header — matches main app */}
+      <header
+        className="shrink-0 h-16 flex items-center justify-between px-5 z-10 relative overflow-hidden"
+        style={{ borderBottom: '1px solid hsl(var(--border))', background: 'hsl(var(--card) / 0.8)', backdropFilter: 'blur(20px)' }}
+      >
         <div className="absolute bottom-0 left-0 right-0 h-px"
           style={{ background: 'linear-gradient(to right, transparent, hsl(var(--primary) / 0.4), transparent)' }} />
-        <div className="flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-2 text-sm font-medium transition-all px-2.5 py-1.5 rounded-lg"
-            style={{ color: 'hsl(var(--muted-foreground))', border: '1px solid hsl(var(--border))' }}>
-            <ArrowLeft size={14} /> Back
-          </Link>
-          <div className="flex items-center gap-2">
-            <Shield size={18} style={{ color: 'hsl(var(--primary))' }} />
-            <p className="font-bold text-lg tracking-tight" style={{ color: 'hsl(var(--foreground))' }}>PII Report</p>
-          </div>
-        </div>
-      </header>
 
-      <div className="max-w-3xl mx-auto py-8 px-4 flex flex-col gap-8">
-        {/* Summary banner */}
-        <div className="rounded-xl p-5" style={{
-          background: hasLeaks ? 'hsl(var(--cloak-red) / 0.06)' : 'hsl(var(--cloak-green) / 0.06)',
-          border: `1px solid ${hasLeaks ? 'hsl(var(--cloak-red) / 0.2)' : 'hsl(var(--cloak-green) / 0.2)'}`,
-        }}>
-          <div className="flex items-center gap-3 mb-3">
-            {hasLeaks ? (
-              <AlertTriangle size={24} style={{ color: 'hsl(var(--cloak-red))' }} />
-            ) : (
-              <CheckCircle size={24} style={{ color: 'hsl(var(--cloak-green))' }} />
-            )}
-            <p className="text-lg font-semibold" style={{ color: 'hsl(var(--foreground))' }}>
-              {hasLeaks ? `${leaks.length} PII leak${leaks.length !== 1 ? 's' : ''} detected` : 'No PII leaks detected'}
+        {/* Logo + back */}
+        <div className="flex items-center gap-3">
+          <Link href="/" className="flex items-center justify-center h-8 w-8 rounded-lg transition-colors"
+            style={{ border: '1px solid hsl(var(--border))', color: 'hsl(var(--muted-foreground))' }}
+            title="Back to chat">
+            <ArrowLeft size={15} />
+          </Link>
+
+          <motion.div whileHover={{ scale: 1.05 }} className="relative flex items-center justify-center h-9 w-9 rounded-xl"
+            style={{ background: 'hsl(var(--primary) / 0.1)' }}>
+            <Shield size={18} style={{ color: 'hsl(var(--primary))' }} />
+            <div className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full flex items-center justify-center"
+              style={{ background: 'hsl(var(--accent))' }}>
+              <Sparkles size={7} className="text-white" />
+            </div>
+          </motion.div>
+
+          <div>
+            <p className="font-bold text-lg tracking-tight leading-tight" style={{ color: 'hsl(var(--foreground))' }}>
+              PII Audit Report
+            </p>
+            <p className="text-[11px] hidden sm:inline" style={{ color: 'hsl(var(--muted-foreground))' }}>
+              Gemini 2.5 Pro · session log analysis
             </p>
           </div>
-          <div className="flex gap-6 text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>
-            <span>{totalExchanges} exchange{totalExchanges !== 1 ? 's' : ''}</span>
-            <span>{totalRounds} negotiation round{totalRounds !== 1 ? 's' : ''}</span>
-            <span>{allPii.length} PII item{allPii.length !== 1 ? 's' : ''} tracked</span>
-          </div>
         </div>
 
-        {/* All PII detected */}
-        <div>
-          <h2 className="text-sm font-semibold mb-3 uppercase tracking-wider" style={{ color: 'hsl(var(--muted-foreground))' }}>
-            All PII Detected
-          </h2>
-          <div className="rounded-xl overflow-hidden" style={{ border: '1px solid hsl(var(--border))' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr style={{ background: 'hsl(var(--muted) / 0.5)' }}>
-                  <th className="text-[11px] font-medium px-4 py-2.5 text-left" style={{ color: 'hsl(var(--muted-foreground))' }}>True Value</th>
-                  <th className="text-[11px] font-medium px-4 py-2.5 text-left" style={{ color: 'hsl(var(--muted-foreground))' }}>Alias</th>
-                  <th className="text-[11px] font-medium px-4 py-2.5 text-left" style={{ color: 'hsl(var(--muted-foreground))' }}>Context</th>
-                  <th className="text-[11px] font-medium px-4 py-2.5 text-left" style={{ color: 'hsl(var(--muted-foreground))' }}>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {allPii.map((pii, i) => {
-                  const leaked = leaks.find((l) => l.alias === pii.alias);
-                  return (
-                    <tr key={i} style={{ borderTop: i > 0 ? '1px solid hsl(var(--border))' : undefined }}>
-                      <td className="px-4 py-2.5 text-sm font-mono" style={{ color: 'hsl(var(--cloak-red))' }}>{pii.trueValue}</td>
-                      <td className="px-4 py-2.5 text-sm font-mono" style={{ color: 'hsl(var(--cloak-green))' }}>{pii.alias}</td>
-                      <td className="px-4 py-2.5 text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                        {Object.entries(pii.context).map(([k, v]) => `${k}: ${v}`).join(', ')}
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <span className="text-[11px] font-medium rounded-full px-2 py-0.5" style={leaked ? {
-                          background: 'hsl(var(--cloak-red) / 0.12)',
-                          color: 'hsl(var(--cloak-red))',
-                        } : {
-                          background: 'hsl(var(--cloak-green) / 0.12)',
-                          color: 'hsl(var(--cloak-green))',
-                        }}>
-                          {leaked ? 'Leaked' : 'Protected'}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {allPii.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="px-4 py-6 text-sm text-center" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                      No PII was detected in any exchange.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        {/* Refresh */}
+        <motion.button
+          whileTap={{ scale: 0.95 }}
+          onClick={generate}
+          disabled={state.status === 'loading'}
+          className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          style={{ border: '1px solid hsl(var(--border))', background: 'hsl(var(--card))', color: 'hsl(var(--foreground))' }}
+        >
+          <motion.span animate={state.status === 'loading' ? { rotate: 360 } : { rotate: 0 }}
+            transition={state.status === 'loading' ? { duration: 1, repeat: Infinity, ease: 'linear' } : {}}>
+            <RefreshCw size={14} />
+          </motion.span>
+          <span className="hidden sm:inline">{state.status === 'loading' ? 'Analysing…' : 'Re-run'}</span>
+        </motion.button>
+      </header>
 
-        {/* Leak details */}
-        {hasLeaks && (
-          <div>
-            <h2 className="text-sm font-semibold mb-3 uppercase tracking-wider" style={{ color: 'hsl(var(--cloak-red))' }}>
-              Leak Details
-            </h2>
-            <div className="flex flex-col gap-3">
-              {leaks.map((leak, i) => (
-                <div key={i} className="rounded-xl p-4" style={{
-                  border: '1px solid hsl(var(--cloak-red) / 0.2)',
-                  background: 'hsl(var(--cloak-red) / 0.04)',
-                }}>
-                  <div className="flex items-center gap-3 mb-2">
-                    <span className="text-sm font-mono font-medium" style={{ color: 'hsl(var(--cloak-red))' }}>{leak.trueValue}</span>
-                    <span className="text-[11px]" style={{ color: 'hsl(var(--muted-foreground))' }}>&rarr;</span>
-                    <span className="text-sm font-mono" style={{ color: 'hsl(var(--cloak-green))' }}>{leak.alias}</span>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    {leak.leakedVia.map((source, j) => (
-                      <div key={j} className="flex items-center gap-2 text-sm">
-                        <AlertTriangle size={12} style={{ color: 'hsl(var(--cloak-amber))' }} />
-                        <span style={{ color: 'hsl(var(--foreground))' }}>{source}</span>
-                      </div>
-                    ))}
-                  </div>
+      {/* Content */}
+      <div className="flex-1 overflow-y-auto">
+        <div className="max-w-3xl mx-auto px-6 py-10">
+
+          {/* Loading */}
+          {state.status === 'loading' && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+              className="flex flex-col items-center justify-center gap-4 py-32">
+              <div className="relative flex items-center justify-center h-16 w-16 rounded-2xl"
+                style={{ background: 'hsl(var(--primary) / 0.08)' }}>
+                <FileSearch size={28} style={{ color: 'hsl(var(--primary))' }} />
+                <motion.div
+                  className="absolute inset-0 rounded-2xl"
+                  animate={{ opacity: [0.4, 0.1, 0.4] }}
+                  transition={{ duration: 2, repeat: Infinity }}
+                  style={{ border: '2px solid hsl(var(--primary))' }}
+                />
+              </div>
+              <p className="font-medium text-base" style={{ color: 'hsl(var(--foreground))' }}>
+                Analysing session logs…
+              </p>
+              <p className="text-sm text-center max-w-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>
+                Gemini 2.5 Pro is scanning all conversation turns for PII emergence and alias-inference risk.
+              </p>
+            </motion.div>
+          )}
+
+          {/* Error */}
+          {state.status === 'error' && (
+            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+              className="flex flex-col items-center gap-4 py-32">
+              <div className="flex items-center justify-center h-14 w-14 rounded-2xl"
+                style={{ background: 'hsl(var(--cloak-red) / 0.1)' }}>
+                <AlertTriangle size={24} style={{ color: 'hsl(var(--cloak-red))' }} />
+              </div>
+              <p className="font-semibold text-base" style={{ color: 'hsl(var(--foreground))' }}>Report failed</p>
+              <p className="text-sm text-center max-w-sm rounded-xl px-4 py-3"
+                style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))' }}>
+                {state.message}
+              </p>
+              <button onClick={generate}
+                className="mt-2 px-4 py-2 rounded-xl text-sm font-medium"
+                style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
+                Try again
+              </button>
+            </motion.div>
+          )}
+
+          {/* Report */}
+          {state.status === 'success' && (
+            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+              {/* Meta bar */}
+              <div className="flex items-center justify-between mb-6 pb-4"
+                style={{ borderBottom: '1px solid hsl(var(--border))' }}>
+                <div className="flex items-center gap-2">
+                  <div className="h-2 w-2 rounded-full" style={{ background: 'hsl(var(--cloak-green))' }} />
+                  <span className="text-xs font-medium" style={{ color: 'hsl(var(--muted-foreground))' }}>
+                    Report generated
+                  </span>
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
+                <span className="text-xs font-mono" style={{ color: 'hsl(var(--muted-foreground))' }}>
+                  {state.generatedAt.toLocaleTimeString()}
+                </span>
+              </div>
 
-        {/* Privacy guarantee summary */}
-        <div>
-          <h2 className="text-sm font-semibold mb-3 uppercase tracking-wider" style={{ color: 'hsl(var(--muted-foreground))' }}>
-            Privacy Guarantee
-          </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <div className="rounded-xl p-4" style={{
-              background: 'hsl(var(--cloak-green) / 0.06)',
-              border: '1px solid hsl(var(--cloak-green) / 0.2)',
-            }}>
-              <div className="flex items-center gap-2 mb-2">
-                <Shield size={16} style={{ color: 'hsl(var(--cloak-green))' }} />
-                <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: 'hsl(var(--cloak-green))' }}>
-                  What the LLM saw
-                </p>
+              {/* Markdown */}
+              <div
+                className="prose prose-sm max-w-none
+                  prose-headings:font-bold prose-headings:tracking-tight
+                  prose-h2:text-xl prose-h2:mt-8 prose-h2:mb-3
+                  prose-h3:text-base prose-h3:mt-6 prose-h3:mb-2
+                  prose-p:leading-relaxed
+                  prose-li:leading-relaxed
+                  prose-strong:font-semibold
+                  prose-code:font-mono prose-code:text-xs prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded
+                  prose-pre:rounded-xl prose-pre:text-xs
+                  prose-hr:my-6"
+                style={{
+                  '--tw-prose-body': 'hsl(var(--foreground))',
+                  '--tw-prose-headings': 'hsl(var(--foreground))',
+                  '--tw-prose-bold': 'hsl(var(--foreground))',
+                  '--tw-prose-links': 'hsl(var(--primary))',
+                  '--tw-prose-code': 'hsl(var(--accent))',
+                  '--tw-prose-pre-bg': 'hsl(var(--muted))',
+                  '--tw-prose-pre-code': 'hsl(var(--foreground))',
+                  '--tw-prose-bullets': 'hsl(var(--muted-foreground))',
+                  '--tw-prose-hr': 'hsl(var(--border))',
+                  '--tw-prose-quotes': 'hsl(var(--muted-foreground))',
+                } as React.CSSProperties}
+              >
+                <ReactMarkdown>{state.markdown}</ReactMarkdown>
               </div>
-              <div className="flex flex-wrap gap-1">
-                {allPii.map((pii, i) => (
-                  <span key={i} className="text-[11px] font-mono rounded px-1.5 py-0.5"
-                    style={{ background: 'hsl(var(--cloak-green) / 0.12)', color: 'hsl(var(--cloak-green))' }}>
-                    {pii.alias}
-                  </span>
-                ))}
-                {allPii.length === 0 && (
-                  <span className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>No aliases</span>
-                )}
-              </div>
-            </div>
-            <div className="rounded-xl p-4" style={{
-              background: 'hsl(var(--cloak-red) / 0.06)',
-              border: '1px solid hsl(var(--cloak-red) / 0.2)',
-            }}>
-              <div className="flex items-center gap-2 mb-2">
-                <ShieldOff size={16} style={{ color: 'hsl(var(--cloak-red))' }} />
-                <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: 'hsl(var(--cloak-red))' }}>
-                  What it never saw
-                </p>
-              </div>
-              <div className="flex flex-col gap-1">
-                {allPii.map((pii, i) => (
-                  <span key={i} className="text-sm font-mono" style={{ color: 'hsl(var(--cloak-red))' }}>
-                    {pii.trueValue}
-                  </span>
-                ))}
-                {allPii.length === 0 && (
-                  <span className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>No PII detected</span>
-                )}
-              </div>
-            </div>
-          </div>
+            </motion.div>
+          )}
         </div>
       </div>
     </div>

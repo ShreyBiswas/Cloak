@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
 import json
 import queue
@@ -12,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
@@ -22,6 +23,7 @@ from src.negotiation.orchestrator import run_negotiation
 from src.negotiation.schemas import AliasMap as NegAliasMap
 from src.negotiation.schemas import RedactedRequest as NegRedactedRequest
 from src.redaction import build_alias_map, build_redacted_request, detect_pii
+from src.report import generate_report
 from src.sandboxing.runner import UnsafeCodeError, check_and_run
 from src.sandboxing.scanner import scan
 
@@ -271,3 +273,14 @@ async def decide(request_id: str, req: DecisionRequest):
 
     pending["event"].set()
     return {"ok": True}
+
+
+@app.get("/report")
+async def report():
+    """Run generate_report() over logs/llm_responses.txt and return the markdown."""
+    try:
+        markdown = await asyncio.to_thread(generate_report)
+    except RuntimeError as exc:
+        status = 404 if "not found" in str(exc).lower() or "empty" in str(exc).lower() else 500
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
+    return {"markdown": markdown}
